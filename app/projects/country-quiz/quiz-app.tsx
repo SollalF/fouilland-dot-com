@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { countriesForContinents } from "./countries";
+import { PlayScreen } from "./play-screen";
+import { EMPTY_PLAY, playReducer, type EndReason } from "./play-state";
+import { ResultsScreen } from "./results-screen";
+import {
+  attemptsFor,
+  DEFAULT_SETTINGS,
+  loadSettings,
+  saveSettings,
+  type QuizSettings,
+} from "./settings";
+import { SettingsScreen } from "./settings-screen";
+import { useAvailableHeight } from "./use-available-height";
+
+type Phase = "settings" | "play" | "results";
+
+function shuffle<T>(items: readonly T[]): T[] {
+  const next = [...items];
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    const current = next[index];
+    next[index] = next[swap];
+    next[swap] = current;
+  }
+  return next;
+}
+
+export function QuizApp() {
+  const { ref, height } = useAvailableHeight();
+  const [ready, setReady] = useState(false);
+  const [settings, setSettings] = useState<QuizSettings>(DEFAULT_SETTINGS);
+  const [phase, setPhase] = useState<Phase>("settings");
+  const [endReason, setEndReason] = useState<EndReason>("ended");
+  const [now, setNow] = useState(() => Date.now());
+  const [play, dispatch] = useReducer(playReducer, EMPTY_PLAY);
+  const playRef = useRef(play);
+  playRef.current = play;
+
+  useEffect(() => {
+    setSettings(loadSettings());
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    saveSettings(settings);
+  }, [ready, settings]);
+
+  useEffect(() => {
+    if (phase !== "play" || play.endsAt == null) return;
+    const endsAt = play.endsAt;
+    const id = window.setInterval(() => {
+      const time = Date.now();
+      if (time >= endsAt) {
+        const current = playRef.current;
+        setEndReason(
+          current.recorded.length >= current.order.length ? "complete" : "time",
+        );
+        setPhase("results");
+        return;
+      }
+      setNow(time);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [phase, play.endsAt]);
+
+  useEffect(() => {
+    if (phase !== "play") return;
+    if (play.feedback.kind === "correct") {
+      const id = window.setTimeout(() => dispatch({ type: "advance" }), 450);
+      return () => window.clearTimeout(id);
+    }
+    if (play.feedback.kind === "miss-done") {
+      const id = window.setTimeout(
+        () => dispatch({ type: "resolve-wrong" }),
+        450,
+      );
+      return () => window.clearTimeout(id);
+    }
+  }, [phase, play.feedback]);
+
+  useEffect(() => {
+    if (phase !== "play") return;
+    if (play.order.length > 0 && play.index >= play.order.length) {
+      setEndReason("complete");
+      setPhase("results");
+    }
+  }, [phase, play.index, play.order.length]);
+
+  const poolCount = useMemo(
+    () => countriesForContinents(settings.continents).length,
+    [settings.continents],
+  );
+
+  function begin(from: QuizSettings) {
+    const order = shuffle(countriesForContinents(from.continents));
+    if (order.length === 0 || (!from.showMap && !from.showFlag)) return;
+    dispatch({
+      type: "start",
+      settings: from,
+      order,
+      attemptsLeft: attemptsFor(from),
+      endsAt: from.timeLimitEnabled
+        ? Date.now() + from.timeLimitMinutes * 60_000
+        : null,
+    });
+    setNow(Date.now());
+    setPhase("play");
+  }
+
+  const shellStyle = height ? { height } : undefined;
+
+  return (
+    <div
+      ref={ref}
+      style={shellStyle}
+      className={
+        height
+          ? "flex flex-col overflow-hidden bg-background touch-manipulation"
+          : "flex min-h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-background touch-manipulation"
+      }
+    >
+      {!ready ? (
+        <div className="px-4 pt-4">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Country quiz
+          </h1>
+        </div>
+      ) : null}
+      {ready && phase === "settings" ? (
+        <SettingsScreen
+          settings={settings}
+          poolCount={poolCount}
+          onChange={setSettings}
+          onStart={() => begin(settings)}
+        />
+      ) : null}
+      {ready && phase === "play" ? (
+        <PlayScreen
+          play={play}
+          now={now}
+          onCorrect={() => dispatch({ type: "correct" })}
+          onMiss={() => dispatch({ type: "miss" })}
+          onSkip={() => dispatch({ type: "skip" })}
+          onRevealNext={() => dispatch({ type: "reveal-next" })}
+          onEnd={() => {
+            setEndReason("ended");
+            setPhase("results");
+          }}
+        />
+      ) : null}
+      {ready && phase === "results" ? (
+        <ResultsScreen
+          order={play.order}
+          recorded={play.recorded}
+          endReason={endReason}
+          onAgain={() => begin(play.settings)}
+          onSettings={() => setPhase("settings")}
+        />
+      ) : null}
+    </div>
+  );
+}

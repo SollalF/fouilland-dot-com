@@ -50,6 +50,7 @@
     "react-colorful": "^5.8.0",
     "react-dom": "^19.2.8",
     "react-markdown": "^10.1.0",
+    "react-simple-maps": "^5.0.5",
     "recharts": "3.8.0",
     "rehype-pretty-code": "^0.14.4",
     "rehype-stringify": "^10.0.1",
@@ -58,7 +59,8 @@
     "remark-rehype": "^11.1.2",
     "tailwind-merge": "^3.6.0",
     "tailwindcss-animate": "^1.0.7",
-    "unified": "^11.0.5"
+    "unified": "^11.0.5",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
