@@ -28,7 +28,7 @@ import {
   type EndReason,
   type RecordedAnswer,
 } from "./play-state";
-import type { QuizSettings } from "./settings";
+import { quizShareUrl, QUIZ_PAGE_URL, type QuizSettings } from "./settings";
 
 type SliceKey = "right" | "wrong" | "skipped" | "remaining";
 
@@ -56,7 +56,6 @@ function sliceLabel(key: SliceKey, free: boolean) {
   return free ? "Not named" : "Not reached";
 }
 
-const QUIZ_URL = "https://fouilland.com/projects/country-quiz";
 const GRID_WIDTH = 8;
 
 const SQUARE = {
@@ -141,7 +140,10 @@ export function shareText(
     }
   }
 
-  lines.push("", QUIZ_URL);
+  lines.push(
+    "",
+    ...(settings ? ["Same quiz:", quizShareUrl(settings)] : [QUIZ_PAGE_URL]),
+  );
   return lines.join("\n");
 }
 
@@ -218,7 +220,14 @@ export function ResultsScreen({
   const total = order.length;
   const percent = total === 0 ? 0 : Math.round((counts.right / total) * 100);
   const streak = free ? null : answerStreak(recorded);
-  const text = shareText(recorded, total, free, streak?.best ?? 0, settings, startedAt);
+  const text = shareText(
+    recorded,
+    total,
+    free,
+    streak?.best ?? 0,
+    settings,
+    startedAt,
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

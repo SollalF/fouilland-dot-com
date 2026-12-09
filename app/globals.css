@@ -528,58 +528,13 @@
   }
 }
 
-*
-  Profile
-  brand.
-  *
-  Buttons
-  are
-  pills.
-  The
-  about
-  portrait
-  is
-  the
-  one
-  soft
-  frame
-  (12px).
-  *
-  Everything
-  else
-  on
-  the
-  profile
-  is
-  square.
-  */
-  .font-display {
+.font-display {
   font-family: var(--font-syne), "Syne", sans-serif;
 }
 
 .brand-page {
-  --color-background: hsl(0 0% 6%);
-  --color-foreground: hsl(30 12% 94%);
-  --color-primary: hsl(8 92% 62%);
-  --color-primary-foreground: hsl(0 0% 6%);
-  --color-muted-foreground: hsl(30 4% 58%);
-  --color-border: hsl(0 0% 16%);
-  --color-card: hsl(0 0% 9%);
-  --color-card-foreground: hsl(30 12% 94%);
-  --color-muted: hsl(0 0% 9%);
-  --color-accent: hsl(0 0% 12%);
-  --color-accent-foreground: hsl(30 12% 94%);
-  --color-secondary: hsl(0 0% 12%);
-  --color-secondary-foreground: hsl(30 12% 94%);
-  --color-popover: hsl(0 0% 9%);
-  --color-popover-foreground: hsl(30 12% 94%);
-  --color-ring: hsl(8 92% 62%);
-  --color-link: hsl(8 92% 62%);
-  --color-link-hover: hsl(8 80% 72%);
-  --color-input: hsl(0 0% 16%);
-  background: hsl(0 0% 6%);
-  color: hsl(30 12% 94%);
-  color-scheme: dark;
+  background: var(--site-background);
+  color: var(--site-text);
   font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
   overflow-x: clip;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { ModeToggle } from "@/components/mode-toggle";
+import { UiSettingsPickerLazy } from "@/components/ui-settings-picker-lazy";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -42,6 +44,10 @@ export function ProfileNav({ email }: { email: string }) {
               {link.label}
             </a>
           ))}
+          <div className="flex items-center gap-1">
+            <ModeToggle />
+            <UiSettingsPickerLazy side="bottom" />
+          </div>
           <a
             href={`mailto:${email}`}
             className="brand-label rounded-full bg-primary px-4 py-2.5 text-primary-foreground transition-transform hover:bg-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground active:scale-[0.98]"
@@ -84,6 +90,20 @@ export function ProfileNav({ email }: { email: string }) {
                 {link.label}
               </a>
             ))}
+            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-6 text-foreground [&_button]:text-foreground [&_svg]:size-7">
+              <div className="flex items-center gap-3">
+                <ModeToggle />
+                <span className="font-display text-3xl font-semibold tracking-[-0.02em]">
+                  Theme
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <UiSettingsPickerLazy side="right" />
+                <span className="font-display text-3xl font-semibold tracking-[-0.02em]">
+                  Style
+                </span>
+              </div>
+            </div>
           </nav>
         </div>
       ) : null}

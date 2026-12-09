@@ -10,6 +10,8 @@ import {
   DEFAULT_SETTINGS,
   loadSettings,
   saveSettings,
+  settingsFromSearch,
+  stripSharedSettingsQuery,
   type QuizSettings,
 } from "./settings";
 import { SettingsScreen } from "./settings-screen";
@@ -31,7 +33,9 @@ function shuffle<T>(items: readonly T[]): T[] {
 export function QuizApp() {
   const { ref, height } = useAvailableHeight();
   const [ready, setReady] = useState(false);
+  const [fromShare, setFromShare] = useState(false);
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_SETTINGS);
+  const appliedShare = useRef(false);
   const [phase, setPhase] = useState<Phase>("settings");
   const [endReason, setEndReason] = useState<EndReason>("ended");
   const [now, setNow] = useState(() => Date.now());
@@ -40,7 +44,19 @@ export function QuizApp() {
   playRef.current = play;
 
   useEffect(() => {
-    setSettings(loadSettings());
+    if (appliedShare.current) {
+      setReady(true);
+      return;
+    }
+    const shared = settingsFromSearch(window.location.search);
+    if (shared) {
+      appliedShare.current = true;
+      setSettings(shared);
+      setFromShare(true);
+      stripSharedSettingsQuery();
+    } else {
+      setSettings(loadSettings());
+    }
     setReady(true);
   }, []);
 
@@ -151,8 +167,15 @@ export function QuizApp() {
         <SettingsScreen
           settings={settings}
           poolCount={poolCount}
-          onChange={setSettings}
-          onStart={() => begin(settings)}
+          fromShare={fromShare}
+          onChange={(next) => {
+            setFromShare(false);
+            setSettings(next);
+          }}
+          onStart={() => {
+            setFromShare(false);
+            begin(settings);
+          }}
         />
       ) : null}
       {ready && phase === "play" ? (

@@ -154,9 +154,13 @@ function RoleColorPicker({
 
 type UiSettingsPickerProps = {
   variant?: "dock" | "sidebar";
+  side?: "top" | "right" | "bottom" | "left";
 };
 
-export function UiSettingsPicker({ variant = "dock" }: UiSettingsPickerProps) {
+export function UiSettingsPicker({
+  variant = "dock",
+  side,
+}: UiSettingsPickerProps) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -283,7 +287,7 @@ export function UiSettingsPicker({ variant = "dock" }: UiSettingsPickerProps) {
 
   const popoverContent = (
     <PopoverContent
-      side={variant === "sidebar" ? "right" : "top"}
+      side={side ?? (variant === "sidebar" ? "right" : "top")}
       align={variant === "sidebar" ? "start" : "center"}
       className="mx-4 w-80 overscroll-contain"
       sideOffset={variant === "sidebar" ? 8 : 16}

@@ -17,7 +17,6 @@ import { ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect } from "react";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -137,19 +136,6 @@ export function ProfilePage() {
   const education = DATA.education[0];
   const linkedIn = DATA.contact.social.LinkedIn.url;
   const github = DATA.contact.social.GitHub.url;
-
-  useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-    const previousHtml = html.style.backgroundColor;
-    const previousBody = body.style.backgroundColor;
-    html.style.backgroundColor = "#0f0f0f";
-    body.style.backgroundColor = "#0f0f0f";
-    return () => {
-      html.style.backgroundColor = previousHtml;
-      body.style.backgroundColor = previousBody;
-    };
-  }, []);
 
   return (
     <div className="brand-page min-h-[100dvh]">
@@ -294,7 +280,7 @@ export function ProfilePage() {
             </p>
             <a
               href={`mailto:${email}`}
-              className="mt-10 inline-flex rounded-full bg-[#0f0f0f] px-6 py-3 text-sm font-medium text-[#f2f0ee] transition-transform hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0f0f0f] active:scale-[0.98]"
+              className="mt-10 inline-flex rounded-full bg-primary-foreground px-6 py-3 text-sm font-medium text-primary transition-transform hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-foreground active:scale-[0.98]"
             >
               {email}
             </a>

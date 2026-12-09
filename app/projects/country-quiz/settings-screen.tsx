@@ -50,11 +50,13 @@ function Choice({
 export function SettingsScreen({
   settings,
   poolCount,
+  fromShare = false,
   onChange,
   onStart,
 }: {
   settings: QuizSettings;
   poolCount: number;
+  fromShare?: boolean;
   onChange: (settings: QuizSettings) => void;
   onStart: () => void;
 }) {
@@ -100,7 +102,9 @@ export function SettingsScreen({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-4">
         <h1 className="text-3xl font-semibold tracking-tight">Country quiz</h1>
         <p className="mt-1 max-w-[40ch] text-base text-foreground/75">
-          Settings stay on this device.
+          {fromShare
+            ? "Opened from a shared link, with the same settings. They stay on this device."
+            : "Settings stay on this device."}
         </p>
 
         <section className="mt-6">
