@@ -64,6 +64,24 @@ function projectionFor(country: Country) {
   return projectionForBox(country.bbox, country.iso2 === "AQ");
 }
 
+function fullMapZoom(frame: ReturnType<typeof projectionForBox>) {
+  const { scale } = frame.projectionConfig;
+  if (frame.projection === "geoAzimuthalEqualArea") {
+    return Math.min(1, (Math.min(VIEW_W, VIEW_H) * 0.92) / (scale * 4));
+  }
+  const [centerLon = 0, centerLat = 0] = frame.projectionConfig.center ?? [];
+  const yLimit = mercatorY(85);
+  const yCenter = mercatorY(centerLat);
+  const farthest = Math.max(yLimit - yCenter, yLimit + yCenter) * scale;
+  const fitWidth = VIEW_W / (scale * 2 * Math.PI);
+  const fitHeight = VIEW_H / (farthest * 2);
+  const wrapped = (((centerLon + 180) % 360) + 360) % 360 - 180;
+  const fromDateLine = (180 - Math.abs(wrapped)) / 180;
+  // Shapes near the date line draw past the usual world width.
+  const factor = 0.46 + 0.42 * fromDateLine;
+  return Math.min(1, fitWidth, fitHeight) * factor;
+}
+
 function overviewBox(pool: readonly Country[]): Country["bbox"] {
   if (pool.length === 0) return [-180, -55, 180, 75];
   let west = 180;
@@ -143,6 +161,7 @@ function CountryMapInner({
     return ids;
   }, [highlighted]);
   const focusNumeric = focus ? COUNTRY_NUMERIC[focus.iso2] : undefined;
+  const minZoom = fullMapZoom(frame);
   const center: [number, number] = focus
     ? gestureCenter(focus)
     : [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2];
@@ -167,7 +186,7 @@ function CountryMapInner({
           key={focus?.iso2 ?? "overview"}
           center={center}
           zoom={1}
-          minZoom={0.4}
+          minZoom={minZoom}
           maxZoom={8}
           filterZoomEvent={allowMapGesture}
         >
