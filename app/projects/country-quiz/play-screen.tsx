@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -8,7 +9,7 @@ import { countries } from "./countries";
 import { CountryMap } from "./country-map";
 import { FlagImage, flagUrl } from "./flags";
 import { findMatchingCountry, matchesCountry } from "./match";
-import type { Feedback, PlayState } from "./play-state";
+import { answerStreak, type Feedback, type PlayState } from "./play-state";
 
 function formatRemaining(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -17,12 +18,19 @@ function formatRemaining(ms: number) {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-function feedbackText(feedback: Feedback, attemptsLeft: number, free: boolean) {
+function feedbackText(
+  feedback: Feedback,
+  attemptsLeft: number,
+  free: boolean,
+  streak: number,
+) {
   if (feedback.kind === "named") return feedback.name;
   if (feedback.kind === "already") return "Already named.";
   if (feedback.kind === "outside") return "Not in this round.";
   if (feedback.kind === "unknown") return "Not a match.";
-  if (feedback.kind === "correct") return "Correct";
+  if (feedback.kind === "correct") {
+    return streak >= 2 ? `Correct. ${streak} in a row` : "Correct";
+  }
   if (feedback.kind === "miss-done") return "Not a match.";
   if (feedback.kind === "miss") {
     return `Not a match. ${feedback.left} ${feedback.left === 1 ? "attempt" : "attempts"} left.`;
@@ -89,7 +97,13 @@ export function PlayScreen({
   const remaining =
     play.endsAt == null ? null : formatRemaining(play.endsAt - now);
   const lowTime = play.endsAt != null && play.endsAt - now <= 60_000;
-  const message = feedbackText(play.feedback, play.attemptsLeft, free);
+  const streak = free ? null : answerStreak(play.recorded);
+  const message = feedbackText(
+    play.feedback,
+    play.attemptsLeft,
+    free,
+    streak?.current ?? 0,
+  );
   const revealing = play.feedback.kind === "reveal";
 
   function submit(event: FormEvent) {
@@ -125,12 +139,23 @@ export function PlayScreen({
           <h1 className="text-base font-semibold">
             {free ? "Name any country" : "Name this country"}
           </h1>
-          <p className="mt-0.5 flex gap-3 text-sm text-foreground/75 tabular-nums">
+          <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-foreground/75 tabular-nums">
             <span>
               {free
                 ? `${foundIds.length} of ${play.order.length}`
                 : `${Math.min(play.index + 1, play.order.length)} of ${play.order.length}`}
             </span>
+            {streak && streak.current > 0 ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1",
+                  streak.current >= 2 && "font-semibold text-success",
+                )}
+              >
+                <Flame className="size-3.5" aria-hidden />
+                Streak {streak.current}
+              </span>
+            ) : null}
             {remaining ? (
               <span className={cn(lowTime && "font-semibold text-destructive")}>
                 {remaining}

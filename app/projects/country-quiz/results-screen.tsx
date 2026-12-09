@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, RotateCcw, Share2 } from "lucide-react";
+import { ChevronDown, Flame, RotateCcw, Share2 } from "lucide-react";
 import { Pie, PieChart } from "recharts";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,11 @@ import {
   type Country,
 } from "./countries";
 import { FlagImage } from "./flags";
-import type { EndReason, RecordedAnswer } from "./play-state";
+import {
+  answerStreak,
+  type EndReason,
+  type RecordedAnswer,
+} from "./play-state";
 
 type SliceKey = "right" | "wrong" | "skipped" | "remaining";
 
@@ -54,15 +58,21 @@ export function shareText(
   total: number,
   unreached: number,
   free: boolean,
+  bestStreak = 0,
 ) {
   const percent = total === 0 ? 0 : Math.round((correct / total) * 100);
-  const base = free
-    ? `I named ${correct}/${total} (${percent}%) on the country quiz.`
-    : `I scored ${correct}/${total} (${percent}%) on the country quiz.`;
-  if (unreached > 0) {
-    return `${base} ${unreached} ${free ? "not named" : "not reached"}.`;
+  const parts = [
+    free
+      ? `I named ${correct}/${total} (${percent}%) on the country quiz.`
+      : `I scored ${correct}/${total} (${percent}%) on the country quiz.`,
+  ];
+  if (!free && bestStreak >= 2) {
+    parts.push(`Best streak ${bestStreak}.`);
   }
-  return base;
+  if (unreached > 0) {
+    parts.push(`${unreached} ${free ? "not named" : "not reached"}.`);
+  }
+  return parts.join(" ");
 }
 
 export function ResultsScreen({
@@ -133,8 +143,9 @@ export function ResultsScreen({
 
   const total = order.length;
   const percent = total === 0 ? 0 : Math.round((counts.right / total) * 100);
+  const streak = free ? null : answerStreak(recorded);
   const href = `https://wa.me/?text=${encodeURIComponent(
-    shareText(counts.right, total, counts.remaining, free),
+    shareText(counts.right, total, counts.remaining, free, streak?.best ?? 0),
   )}`;
 
   return (
@@ -147,6 +158,12 @@ export function ResultsScreen({
         <p className="mt-1 text-base">
           {counts.right} of {total} {free ? "named" : "right"}
         </p>
+        {streak && streak.best > 0 ? (
+          <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-foreground/75">
+            <Flame className="size-3.5 text-success" aria-hidden />
+            Best streak <span className="tabular-nums">{streak.best}</span>
+          </p>
+        ) : null}
 
         {slices.length > 0 ? (
           <div className="mt-4">

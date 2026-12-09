@@ -49,6 +49,20 @@ export type PlayAction =
   | { type: "advance" }
   | { type: "resolve-wrong" };
 
+export function answerStreak(recorded: readonly RecordedAnswer[]) {
+  let current = 0;
+  let best = 0;
+  for (const answer of recorded) {
+    if (answer.outcome === "correct") {
+      current += 1;
+      if (current > best) best = current;
+    } else {
+      current = 0;
+    }
+  }
+  return { current, best };
+}
+
 export const EMPTY_PLAY: PlayState = {
   order: [],
   index: 0,
@@ -186,10 +200,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       return {
         ...state,
         focusIso: match.iso2,
-        recorded: [
-          ...state.recorded,
-          { iso2: match.iso2, outcome: "correct" },
-        ],
+        recorded: [...state.recorded, { iso2: match.iso2, outcome: "correct" }],
         feedback: { kind: "named", name: match.name },
       };
     }
