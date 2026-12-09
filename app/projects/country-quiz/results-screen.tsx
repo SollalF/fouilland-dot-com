@@ -1,8 +1,10 @@
 "use client";
 
-import { ChevronDown, Flame, RotateCcw, Share2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, ChevronDown, Flame, RotateCcw, Share2 } from "lucide-react";
 import { Pie, PieChart } from "recharts";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   ChartContainer,
   ChartTooltip,
@@ -53,26 +55,59 @@ function sliceLabel(key: SliceKey, free: boolean) {
   return free ? "Not named" : "Not reached";
 }
 
+const QUIZ_URL = "https://fouilland.com/projects/country-quiz";
+const GRID_WIDTH = 8;
+
+const SQUARE = {
+  correct: "🟩",
+  wrong: "🟥",
+  skipped: "⬜",
+} as const;
+
 export function shareText(
-  correct: number,
+  recorded: readonly RecordedAnswer[],
   total: number,
-  unreached: number,
   free: boolean,
   bestStreak = 0,
 ) {
-  const percent = total === 0 ? 0 : Math.round((correct / total) * 100);
-  const parts = [
-    free
-      ? `I named ${correct}/${total} (${percent}%) on the country quiz.`
-      : `I scored ${correct}/${total} (${percent}%) on the country quiz.`,
+  const correct = recorded.filter(
+    (answer) => answer.outcome === "correct",
+  ).length;
+  const title = free
+    ? `Country quiz ${correct}/${total} named`
+    : `Country quiz ${correct}/${total}`;
+  const lines = [
+    !free && bestStreak >= 2 ? `${title} · streak ${bestStreak}` : title,
   ];
-  if (!free && bestStreak >= 2) {
-    parts.push(`Best streak ${bestStreak}.`);
+
+  if (recorded.length > 0) {
+    lines.push("");
+    for (let index = 0; index < recorded.length; index += GRID_WIDTH) {
+      lines.push(
+        recorded
+          .slice(index, index + GRID_WIDTH)
+          .map((answer) => SQUARE[answer.outcome])
+          .join(""),
+      );
+    }
+
+    const used = new Set(recorded.map((answer) => answer.outcome));
+    const key = (
+      [
+        ["correct", free ? "named" : "right"],
+        ["wrong", "wrong"],
+        ["skipped", "skipped"],
+      ] as const
+    )
+      .filter(([outcome]) => used.has(outcome))
+      .map(([outcome, label]) => `${SQUARE[outcome]} ${label}`);
+    if (key.length > 1) {
+      lines.push("", key.join("  "));
+    }
   }
-  if (unreached > 0) {
-    parts.push(`${unreached} ${free ? "not named" : "not reached"}.`);
-  }
-  return parts.join(" ");
+
+  lines.push("", QUIZ_URL);
+  return lines.join("\n");
 }
 
 export function ResultsScreen({
@@ -144,9 +179,7 @@ export function ResultsScreen({
   const total = order.length;
   const percent = total === 0 ? 0 : Math.round((counts.right / total) * 100);
   const streak = free ? null : answerStreak(recorded);
-  const href = `https://wa.me/?text=${encodeURIComponent(
-    shareText(counts.right, total, counts.remaining, free, streak?.best ?? 0),
-  )}`;
+  const text = shareText(recorded, total, free, streak?.best ?? 0);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -223,35 +256,113 @@ export function ResultsScreen({
       </div>
 
       <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            className="h-12 flex-1 whitespace-nowrap text-sm sm:text-base"
-            onClick={onAgain}
-          >
-            <RotateCcw />
-            Try again
-          </Button>
-          <Button
-            variant="outline"
-            className="h-12 flex-1 whitespace-nowrap text-sm sm:text-base"
-            asChild
-          >
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              <Share2 />
-              WhatsApp
-            </a>
-          </Button>
-        </div>
-        <button
-          type="button"
-          className="mt-1 min-h-11 w-full text-sm font-medium text-primary touch-manipulation"
-          onClick={onSettings}
-        >
-          Settings
-        </button>
+        <ShareActions text={text} onAgain={onAgain} onSettings={onSettings} />
       </div>
     </div>
+  );
+}
+
+function canUseShareSheet() {
+  return (
+    typeof navigator.share === "function" &&
+    window.matchMedia("(hover: none) and (pointer: coarse)").matches
+  );
+}
+
+function ShareActions({
+  text,
+  onAgain,
+  onSettings,
+}: {
+  text: string;
+  onAgain: () => void;
+  onSettings: () => void;
+}) {
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
+
+  useEffect(() => {
+    if (copyState === "idle") return;
+    const id = window.setTimeout(() => setCopyState("idle"), 2000);
+    return () => window.clearTimeout(id);
+  }, [copyState]);
+
+  async function share() {
+    if (canUseShareSheet()) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+  }
+
+  const copyMessage =
+    copyState === "copied"
+      ? "Copied to clipboard"
+      : copyState === "failed"
+        ? "Couldn't copy"
+        : "";
+
+  return (
+    <>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          className="h-12 flex-1 whitespace-nowrap text-sm sm:text-base"
+          onClick={onAgain}
+        >
+          <RotateCcw />
+          Try again
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(
+            "h-12 flex-1 whitespace-nowrap text-sm sm:text-base",
+            copyState === "copied" && "border-success text-success",
+            copyState === "failed" && "border-destructive text-destructive",
+          )}
+          onClick={share}
+        >
+          {copyState === "copied" ? <Check /> : <Share2 />}
+          {copyState === "copied" ? "Copied" : "Share"}
+        </Button>
+      </div>
+      <p
+        aria-live="polite"
+        className={cn(
+          "text-center text-sm",
+          copyMessage ? "mt-2 min-h-5" : "sr-only",
+        )}
+      >
+        <span
+          className={cn(
+            copyState === "copied" && "text-success",
+            copyState === "failed" && "text-destructive",
+          )}
+        >
+          {copyMessage}
+        </span>
+      </p>
+      <button
+        type="button"
+        className="mt-1 min-h-11 w-full text-sm font-medium text-primary touch-manipulation"
+        onClick={onSettings}
+      >
+        Settings
+      </button>
+    </>
   );
 }
 

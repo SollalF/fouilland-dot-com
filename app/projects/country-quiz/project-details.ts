@@ -6,7 +6,7 @@ export const projectDetails = {
   description:
     "Name countries from a map, a flag, or both. Settings stay on this device.",
   longDescription:
-    "A mobile-first geography quiz. Pick continents, clues, a time limit, and how misses work. Fuzzy matching accepts accents and small typos. At the end, review what you got right and wrong, then share the score on WhatsApp.",
+    "A mobile-first geography quiz. Pick continents, clues, a time limit, and how misses work. Fuzzy matching accepts accents and small typos. At the end, review what you got right and wrong, then share a score card.",
   imageUrl: "/projects/country-quiz.png",
   tags: ["Next.js", "TypeScript", "Geography", "Quiz", "Mobile"],
   icon: Globe,
