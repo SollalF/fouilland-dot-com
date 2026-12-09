@@ -4,7 +4,7 @@ import { DATA } from "@/data/resume";
 import { DEFAULT_SITE_COLORS } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { Metadata, Viewport } from "next";
-import { Inter as FontSans } from "next/font/google";
+import { Inter as FontSans, Syne } from "next/font/google";
 import "./globals.css";
 import "@coreui/icons/css/brand.min.css";
 import "@coreui/icons/css/free.min.css";
@@ -13,6 +13,12 @@ const fontSans = FontSans({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+});
+
+const fontDisplay = Syne({
+  subsets: ["latin"],
+  weight: ["600", "800"],
+  variable: "--font-syne",
 });
 
 export const metadata: Metadata = {
@@ -64,7 +70,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={cn(fontSans.variable)}>
+      <body className={cn(fontSans.variable, fontDisplay.variable)}>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"

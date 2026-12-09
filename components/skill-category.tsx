@@ -18,12 +18,12 @@ interface SkillCategoryProps {
 
 export function SkillCategory({ title, skills, icon }: SkillCategoryProps) {
   return (
-    <Card className="rounded-xl border bg-card text-card-foreground shadow-sm transition-[box-shadow] hover:shadow-md">
+    <Card className="rounded-none border bg-card text-card-foreground shadow-none">
       <CardHeader className="flex flex-col space-y-1.5 p-6 pb-2">
-        <h3 className="tracking-tight text-2xl font-bold uppercase md:text-3xl">
+        <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] md:text-3xl">
           {title}
         </h3>
-        <hr className="h-1 w-full bg-border" />
+        <hr className="h-px w-full border-0 bg-border" />
       </CardHeader>
       <CardContent className="p-6 pt-4">
         <div className="flex flex-col gap-5">

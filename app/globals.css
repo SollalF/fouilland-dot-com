@@ -527,3 +527,127 @@
     animation-delay: 0s !important;
   }
 }
+
+*
+  Profile
+  brand.
+  *
+  Buttons
+  are
+  pills.
+  The
+  about
+  portrait
+  is
+  the
+  one
+  soft
+  frame
+  (12px).
+  *
+  Everything
+  else
+  on
+  the
+  profile
+  is
+  square.
+  */
+  .font-display {
+  font-family: var(--font-syne), "Syne", sans-serif;
+}
+
+.brand-page {
+  --color-background: hsl(0 0% 6%);
+  --color-foreground: hsl(30 12% 94%);
+  --color-primary: hsl(8 92% 62%);
+  --color-primary-foreground: hsl(0 0% 6%);
+  --color-muted-foreground: hsl(30 4% 58%);
+  --color-border: hsl(0 0% 16%);
+  --color-card: hsl(0 0% 9%);
+  --color-card-foreground: hsl(30 12% 94%);
+  --color-muted: hsl(0 0% 9%);
+  --color-accent: hsl(0 0% 12%);
+  --color-accent-foreground: hsl(30 12% 94%);
+  --color-secondary: hsl(0 0% 12%);
+  --color-secondary-foreground: hsl(30 12% 94%);
+  --color-popover: hsl(0 0% 9%);
+  --color-popover-foreground: hsl(30 12% 94%);
+  --color-ring: hsl(8 92% 62%);
+  --color-link: hsl(8 92% 62%);
+  --color-link-hover: hsl(8 80% 72%);
+  --color-input: hsl(0 0% 16%);
+  background: hsl(0 0% 6%);
+  color: hsl(30 12% 94%);
+  color-scheme: dark;
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+.brand-page section[id] {
+  scroll-margin-top: 5.5rem;
+}
+
+.brand-label {
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.brand-body {
+  font-weight: 300;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.brand-page .text-black,
+.brand-page .text-gray-800 {
+  color: var(--color-foreground);
+}
+
+@keyframes brand-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.brand-marquee {
+  display: flex;
+  width: max-content;
+  animation: brand-marquee 30s linear infinite;
+}
+
+@media (max-width: 767px) {
+  .brand-marquee {
+    animation-duration: 18s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-marquee {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+    row-gap: 0.75rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html.brand-cursor .brand-page,
+  html.brand-cursor .brand-page * {
+    cursor: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.brand-cursor .brand-page,
+  html.brand-cursor .brand-page * {
+    cursor: auto;
+  }
+}

@@ -1,21 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { ViewTransition } from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TransitionLink } from "@/components/transition-link";
-import { ProjectCardData } from "@/app/projects/types";
+import Link from "next/link";
+import { Project } from "@/app/projects/types";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  project: ProjectCardData;
+  project: Project;
   className?: string;
 }
 
@@ -33,13 +25,11 @@ export function ProjectCard({ project, className }: Props) {
   let cardActionHref = "#";
   let cardActionTarget: string | undefined = undefined;
   let cardAriaLabel = `View project ${title}`;
-  let transitionTypes: string[] | undefined;
 
   if (projectSlug) {
     cardActionHref = `/projects/${projectSlug}`;
     cardActionTarget = undefined;
     cardAriaLabel = `View details for ${title}`;
-    transitionTypes = ["nav-forward"];
   } else if (liveUrl) {
     cardActionHref = liveUrl;
     cardActionTarget = "_blank";
@@ -51,75 +41,47 @@ export function ProjectCard({ project, className }: Props) {
   }
 
   return (
-    <Card
-      className={cn(
-        "relative h-[400px] group overflow-hidden cursor-pointer flex flex-col",
-        className,
-      )}
-    >
-      {projectSlug ? (
-        <ViewTransition
-          name={`project-image-${projectSlug}`}
-          share="morph"
-          default="none"
-        >
-          <div className="absolute inset-0 z-0">
-            <Image
-              src={imageUrl}
-              alt={title}
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-            />
-            <div className="absolute inset-0 bg-black/60" />
-          </div>
-        </ViewTransition>
-      ) : (
-        <div className="absolute inset-0 z-0">
-          <Image
-            src={imageUrl}
-            alt={title}
-            fill
-            className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          />
-          <div className="absolute inset-0 bg-black/60" />
-        </div>
-      )}
-
-      <div className="relative z-10 flex flex-col flex-grow justify-end p-6 text-white">
-        <CardHeader className="p-0 mb-2">
-          <CardTitle className="text-2xl font-bold mb-1">{title}</CardTitle>
-          <CardDescription className="text-muted-foreground line-clamp-3 text-sm">
-            {description}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="p-0 flex-grow">
-          {tags && tags.length > 0 ? (
-            <div className="flex flex-wrap gap-1 mt-3">
-              {tags.map((tag, tagIndex) => (
-                <Badge
-                  key={tagIndex}
-                  variant="onDark"
-                  className="text-[10px] px-1.5 py-0.5"
-                >
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-        </CardContent>
+    <article className={cn("group relative flex h-full flex-col", className)}>
+      <div className="relative aspect-[4/3] overflow-hidden bg-card">
+        <Image
+          src={imageUrl}
+          alt=""
+          fill
+          sizes="(min-width: 768px) 50vw, 100vw"
+          className="object-cover transition-transform duration-[900ms] ease-out group-hover:scale-105"
+        />
       </div>
 
-      <TransitionLink
+      <div className="flex flex-col gap-3 pt-5">
+        <h3 className="font-display text-[clamp(26px,2.4vw,36px)] font-semibold leading-none tracking-[-0.02em]">
+          {title}
+        </h3>
+        <p className="brand-body text-muted-foreground">{description}</p>
+        {tags && tags.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {tags.map((tag) => (
+              <Badge
+                key={tag}
+                variant="outline"
+                className="rounded-none border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+              >
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <Link
         href={cardActionHref}
         target={cardActionTarget}
-        transitionTypes={transitionTypes}
-        className="absolute inset-0 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        data-cursor="View"
+        className="absolute inset-0 z-10"
         aria-label={cardAriaLabel}
         rel={cardActionTarget === "_blank" ? "noopener noreferrer" : undefined}
       >
         <span className="sr-only">{cardAriaLabel}</span>
-      </TransitionLink>
-    </Card>
+      </Link>
+    </article>
   );
 }

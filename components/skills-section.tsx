@@ -1,27 +1,19 @@
 "use client";
 
-import React from "react";
-import { BlurFade } from "@/components/magicui/blur-fade";
 import { SkillCategory } from "./skill-category";
 import { SKILLS_DATA, SKILL_RATINGS_EXPLANATION } from "@/data/resume";
 
-interface SkillsSectionProps {
-  delayStart?: number;
-}
-
-export function SkillsSection({ delayStart = 0 }: SkillsSectionProps) {
+export function SkillsSection() {
   const categories = Object.keys(SKILLS_DATA);
 
   return (
-    <section id="skills" className="m-auto max-w-5xl pb-4">
-      <BlurFade delay={delayStart}>
-        <h1 className="relative pb-6 pt-6 text-4xl font-bold md:text-5xl">
-          Skills
-        </h1>
-      </BlurFade>
+    <section id="skills" className="px-4 py-20 md:px-10 md:py-32">
+      <div className="mx-auto max-w-[1280px]">
+        <h2 className="font-display text-[clamp(30px,4vw,60px)] font-semibold tracking-[-0.02em]">
+          Skills.
+        </h2>
 
-      <BlurFade delay={delayStart + 0.05}>
-        <div className="prose prose-lg max-w-none text-foreground prose-p:leading-snug prose-ul:list-none prose-ul:p-0 prose-li:p-0 prose-li:leading-snug md:prose-xl">
+        <div className="brand-body mt-8 max-w-[68ch] space-y-6 text-foreground/90">
           <p>
             Here&apos;s a list of my technical skills. As you can see, I
             specialize in Web and AI technologies, but I&apos;ve learned other
@@ -34,22 +26,27 @@ export function SkillsSection({ delayStart = 0 }: SkillsSectionProps) {
             one, here&apos;s the general idea of what each rating means (how I
             subjectively chose them!):
           </p>
-          <ul>
+          <ul className="space-y-2">
             {SKILL_RATINGS_EXPLANATION.map((level) => (
               <li key={level.level}>
-                <strong>{level.level}</strong> - {level.description}
+                <strong className="font-medium text-foreground">
+                  {level.level}
+                </strong>{" "}
+                - {level.description}
               </li>
             ))}
           </ul>
         </div>
-      </BlurFade>
 
-      <div className="grid grid-cols-1 gap-4 pt-4 lg:grid-cols-2">
-        {categories.map((category, index) => (
-          <BlurFade key={category} delay={delayStart + 0.1 + index * 0.05}>
-            <SkillCategory title={category} skills={SKILLS_DATA[category]} />
-          </BlurFade>
-        ))}
+        <div className="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {categories.map((category) => (
+            <SkillCategory
+              key={category}
+              title={category}
+              skills={SKILLS_DATA[category]}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
