@@ -64,27 +64,47 @@ function gestureCenter(country: Country): [number, number] {
   return [(west + east) / 2, (south + north) / 2];
 }
 
+function allowMapGesture(event: Event) {
+  // Trackpad pinch is a wheel event with ctrlKey. Touch pinch uses touch events.
+  if (
+    event.type === "wheel" ||
+    event.type === "touchstart" ||
+    event.type === "touchmove" ||
+    event.type === "dblclick"
+  ) {
+    return true;
+  }
+  return !(event as MouseEvent).button;
+}
+
 function CountryMapInner({ country }: { country: Country }) {
   const frame = useMemo(() => projectionFor(country), [country]);
   const numeric = COUNTRY_NUMERIC[country.iso2];
   const center = gestureCenter(country);
 
   return (
-    <div className="h-full min-h-0 w-full touch-none overflow-hidden bg-muted/40">
+    <div className="country-quiz-map h-full min-h-0 w-full overflow-hidden bg-muted/40">
+      <style>{`
+        .country-quiz-map,
+        .country-quiz-map * {
+          touch-action: none;
+        }
+      `}</style>
       <ComposableMap
         width={VIEW_W}
         height={VIEW_H}
         projection={frame.projection}
         projectionConfig={frame.projectionConfig}
-        className="h-full w-full touch-none"
+        className="h-full w-full"
         aria-label="Outline map of the country. Drag to move, pinch to zoom."
       >
         <ZoomableGroup
           key={country.iso2}
           center={center}
           zoom={1}
-          minZoom={1}
+          minZoom={0.4}
           maxZoom={8}
+          filterZoomEvent={allowMapGesture}
         >
           <Geographies geography={geography}>
             {({ geographies }) => {
@@ -106,7 +126,7 @@ function CountryMapInner({ country }: { country: Country }) {
                     stroke={target ? TARGET_STROKE : LAND_STROKE}
                     strokeWidth={target ? 1.25 : 0.6}
                     strokeLinejoin="round"
-                    style={{ outline: "none" }}
+                    style={{ outline: "none", touchAction: "none" }}
                   />
                 );
               });
