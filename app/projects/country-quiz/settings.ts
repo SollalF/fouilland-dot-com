@@ -153,24 +153,6 @@ export function settingsFromSearch(search: string): QuizSettings | null {
   return sanitizeSettings(partial);
 }
 
-export function stripSharedSettingsQuery() {
-  if (typeof window === "undefined") return;
-  const url = new URL(window.location.href);
-  let changed = false;
-  for (const key of QUIZ_QUERY_KEYS) {
-    if (!url.searchParams.has(key)) continue;
-    url.searchParams.delete(key);
-    changed = true;
-  }
-  if (!changed) return;
-  const search = url.searchParams.toString();
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${search ? `?${search}` : ""}${url.hash}`,
-  );
-}
-
 function snapMinutes(value: unknown): number {
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numeric)) return 15;

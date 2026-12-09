@@ -2,6 +2,7 @@
 
 import {
   Check,
+  Flame,
   GraduationCap,
   Moon,
   Palette,
@@ -155,17 +156,19 @@ function RoleColorPicker({
 type UiSettingsPickerProps = {
   variant?: "dock" | "sidebar";
   side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
 };
 
 export function UiSettingsPicker({
   variant = "dock",
   side,
+  align,
 }: UiSettingsPickerProps) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const [colors, setColors] = useState<SiteColorValues>(DEFAULT_SITE_COLORS);
-  const [activeThemeId, setActiveThemeId] = useState<SiteThemeId>("light");
+  const [activeThemeId, setActiveThemeId] = useState<SiteThemeId>("coral");
   const [font, setFont] = useState<SiteFontId>(DEFAULT_SITE_FONT);
   const [shape, setShape] = useState<SiteShapeValues>(DEFAULT_SITE_SHAPE);
 
@@ -288,12 +291,13 @@ export function UiSettingsPicker({
   const popoverContent = (
     <PopoverContent
       side={side ?? (variant === "sidebar" ? "right" : "top")}
-      align={variant === "sidebar" ? "start" : "center"}
-      className="mx-4 w-80 overscroll-contain"
+      align={align ?? (variant === "sidebar" ? "start" : "center")}
+      collisionPadding={16}
+      className="mx-4 flex w-80 max-h-[min(42rem,var(--radix-popper-available-height))] flex-col overflow-hidden overscroll-contain"
       sideOffset={variant === "sidebar" ? 8 : 16}
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
-      <div className="max-h-[min(42rem,85vh)] space-y-4 overflow-y-auto px-2">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2">
         <div className="space-y-1">
           <p className="text-sm font-medium">UI settings</p>
           <p className="text-muted-foreground text-xs">
@@ -313,11 +317,13 @@ export function UiSettingsPicker({
                     ? Sun
                     : id === "dark"
                       ? Moon
-                      : id === "polyu"
-                        ? GraduationCap
-                        : id === "lgbt"
-                          ? Rainbow
-                          : Terminal
+                      : id === "coral"
+                        ? Flame
+                        : id === "polyu"
+                          ? GraduationCap
+                          : id === "lgbt"
+                            ? Rainbow
+                            : Terminal
                 }
                 selected={themeSelected(activeThemeId, id)}
                 onSelect={() => applyTheme(SITE_THEMES[id])}

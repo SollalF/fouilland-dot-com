@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { countriesForContinents } from "./countries";
 import { PlayScreen } from "./play-screen";
@@ -9,9 +10,10 @@ import {
   attemptsFor,
   DEFAULT_SETTINGS,
   loadSettings,
+  quizShareUrl,
+  QUIZ_PAGE_URL,
   saveSettings,
   settingsFromSearch,
-  stripSharedSettingsQuery,
   type QuizSettings,
 } from "./settings";
 import { SettingsScreen } from "./settings-screen";
@@ -31,11 +33,11 @@ function shuffle<T>(items: readonly T[]): T[] {
 }
 
 export function QuizApp() {
+  const router = useRouter();
   const { ref, height } = useAvailableHeight();
   const [ready, setReady] = useState(false);
   const [fromShare, setFromShare] = useState(false);
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_SETTINGS);
-  const appliedShare = useRef(false);
   const [phase, setPhase] = useState<Phase>("settings");
   const [endReason, setEndReason] = useState<EndReason>("ended");
   const [now, setNow] = useState(() => Date.now());
@@ -44,16 +46,10 @@ export function QuizApp() {
   playRef.current = play;
 
   useEffect(() => {
-    if (appliedShare.current) {
-      setReady(true);
-      return;
-    }
     const shared = settingsFromSearch(window.location.search);
     if (shared) {
-      appliedShare.current = true;
       setSettings(shared);
       setFromShare(true);
-      stripSharedSettingsQuery();
     } else {
       setSettings(loadSettings());
     }
@@ -63,7 +59,11 @@ export function QuizApp() {
   useEffect(() => {
     if (!ready) return;
     saveSettings(settings);
-  }, [ready, settings]);
+    if (!fromShare && !settingsFromSearch(window.location.search)) return;
+    const query = quizShareUrl(settings).slice(QUIZ_PAGE_URL.length + 1);
+    if (window.location.search === `?${query}`) return;
+    router.replace(`${window.location.pathname}?${query}`, { scroll: false });
+  }, [ready, settings, fromShare, router]);
 
   useEffect(() => {
     if (phase !== "play" || play.endsAt == null) return;

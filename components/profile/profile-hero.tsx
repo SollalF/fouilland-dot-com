@@ -8,7 +8,7 @@ import type { CSSProperties } from "react";
 const ease = [0.22, 1, 0.36, 1] as const;
 
 const nameClass =
-  "text-center font-display text-[clamp(46px,12.6vw,86px)] font-extrabold uppercase leading-[0.82] tracking-[-0.045em] text-foreground md:text-[clamp(78px,13vw,220px)]";
+  "w-full min-w-0 text-center font-display text-[length:clamp(28px,9.4cqi,200px)] font-extrabold uppercase leading-[0.82] tracking-[-0.045em] whitespace-nowrap text-foreground";
 
 function NameLine({
   text,
@@ -22,7 +22,7 @@ function NameLine({
   const reduce = useReducedMotion();
 
   return (
-    <div className={className} aria-hidden>
+    <div className={`w-full min-w-0 ${className ?? ""}`} aria-hidden>
       <div className="overflow-hidden">
         <motion.p
           initial={reduce ? false : { y: "110%" }}
@@ -92,7 +92,7 @@ export function ProfileHero() {
         Full stack developer
       </motion.p>
 
-      <div className="flex flex-1 flex-col justify-center">
+      <div className="@container flex w-full min-w-0 flex-1 flex-col justify-center">
         <div className="md:hidden">
           <NameLine text={first} delay={0} />
           <NameLine text={last} delay={0.12} />

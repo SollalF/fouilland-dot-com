@@ -90,7 +90,7 @@ export function ProfileNav({ email }: { email: string }) {
                 {link.label}
               </a>
             ))}
-            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-6 text-foreground [&_button]:text-foreground [&_svg]:size-7">
+            <div className="mt-4 flex flex-col gap-1 border-t border-border pt-6 text-foreground [&_button]:size-12 [&_button]:text-foreground [&_svg]:size-7">
               <div className="flex items-center gap-3">
                 <ModeToggle />
                 <span className="font-display text-3xl font-semibold tracking-[-0.02em]">
@@ -98,7 +98,7 @@ export function ProfileNav({ email }: { email: string }) {
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <UiSettingsPickerLazy side="right" />
+                <UiSettingsPickerLazy side="bottom" align="start" />
                 <span className="font-display text-3xl font-semibold tracking-[-0.02em]">
                   Style
                 </span>

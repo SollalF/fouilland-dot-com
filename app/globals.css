@@ -20,9 +20,9 @@
  */
 
 :root {
-  --site-primary: #3538cd;
-  --site-text: #1e1b4b;
-  --site-background: #ffffff;
+  --site-primary: #f75d45;
+  --site-text: #f2f0ee;
+  --site-background: #0f0f0f;
 
   --site-font-body: var(--font-inter, ui-sans-serif, system-ui, sans-serif);
   --site-font-heading: var(--site-font-body);

@@ -21,6 +21,7 @@ import {
 } from "./shape";
 
 export type SitePresetThemeId =
+  | "coral"
   | "light"
   | "dark"
   | "hacker"
@@ -48,6 +49,17 @@ export type SiteTheme = {
 };
 
 export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
+  coral: {
+    id: "coral",
+    label: "Coral",
+    colors: {
+      primary: "#F75D45",
+      text: "#F2F0EE",
+      background: "#0F0F0F",
+    },
+    font: "inter",
+    shape: { radius: "md", borderWidth: "thin" },
+  },
   light: {
     id: "light",
     label: "Light",
@@ -105,10 +117,10 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
   },
 };
 
-export const DEFAULT_SITE_COLORS = SITE_THEMES.light.colors;
+export const DEFAULT_SITE_COLORS = SITE_THEMES.coral.colors;
 
 export function getSiteColorConfig(): SiteColorValues {
-  return loadSiteColorConfig() ?? SITE_THEMES.light.colors;
+  return loadSiteColorConfig() ?? SITE_THEMES.coral.colors;
 }
 
 export const SITE_THEME_ORDER = Object.keys(SITE_THEMES) as SitePresetThemeId[];
@@ -117,6 +129,7 @@ const THEME_ID_STORAGE_KEY = "site-theme-palette-id";
 
 function isSiteThemeId(value: string | null): value is SiteThemeId {
   return (
+    value === "coral" ||
     value === "light" ||
     value === "dark" ||
     value === "hacker" ||
@@ -169,6 +182,7 @@ export function resolveActiveThemeId(): SiteThemeId {
   const font = getSiteFontConfig();
   const shape = getSiteShapeConfig();
 
+  if (presetMatches(colors, font, shape, SITE_THEMES.coral)) return "coral";
   if (presetMatches(colors, font, shape, SITE_THEMES.light)) return "light";
   if (presetMatches(colors, font, shape, SITE_THEMES.dark)) return "dark";
   if (presetMatches(colors, font, shape, SITE_THEMES.hacker)) return "hacker";
