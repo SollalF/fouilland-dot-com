@@ -4,6 +4,7 @@ export const TIME_CHOICES = [5, 10, 15, 20, 30] as const;
 
 export type RevealMode = "end" | "wrong";
 export type WrongMode = "advance" | "retry";
+export type RoundOrder = "prompted" | "free";
 
 export type QuizSettings = {
   continents: Continent[];
@@ -14,6 +15,7 @@ export type QuizSettings = {
   reveal: RevealMode;
   onWrong: WrongMode;
   maxAttempts: number;
+  order: RoundOrder;
 };
 
 export const DEFAULT_SETTINGS: QuizSettings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: QuizSettings = {
   reveal: "end",
   onWrong: "retry",
   maxAttempts: 3,
+  order: "prompted",
 };
 
 const STORAGE_KEY = "country-quiz-settings";
@@ -47,9 +50,10 @@ export function sanitizeSettings(value: unknown): QuizSettings {
       )
     : [...CONTINENTS];
 
+  const order = parsed.order === "free" ? "free" : "prompted";
   let showMap = parsed.showMap !== false;
   const showFlag = parsed.showFlag === true;
-  if (!showMap && !showFlag) showMap = true;
+  if (order === "free" || (!showMap && !showFlag)) showMap = true;
 
   const maxAttempts = Math.min(
     5,
@@ -65,6 +69,7 @@ export function sanitizeSettings(value: unknown): QuizSettings {
     reveal: parsed.reveal === "wrong" ? "wrong" : "end",
     onWrong: parsed.onWrong === "advance" ? "advance" : "retry",
     maxAttempts,
+    order,
   };
 }
 

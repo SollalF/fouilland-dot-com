@@ -68,7 +68,7 @@ export function QuizApp() {
   }, [phase, play.endsAt]);
 
   useEffect(() => {
-    if (phase !== "play") return;
+    if (phase !== "play" || play.settings.order === "free") return;
     if (play.feedback.kind === "correct") {
       const id = window.setTimeout(() => dispatch({ type: "advance" }), 450);
       return () => window.clearTimeout(id);
@@ -80,15 +80,31 @@ export function QuizApp() {
       );
       return () => window.clearTimeout(id);
     }
-  }, [phase, play.feedback]);
+  }, [phase, play.feedback, play.settings.order]);
 
   useEffect(() => {
-    if (phase !== "play") return;
-    if (play.order.length > 0 && play.index >= play.order.length) {
+    if (phase !== "play" || play.order.length === 0) return;
+    if (play.settings.order === "free") {
+      const found = play.recorded.filter(
+        (answer) => answer.outcome === "correct",
+      ).length;
+      if (found >= play.order.length) {
+        setEndReason("complete");
+        setPhase("results");
+      }
+      return;
+    }
+    if (play.index >= play.order.length) {
       setEndReason("complete");
       setPhase("results");
     }
-  }, [phase, play.index, play.order.length]);
+  }, [
+    phase,
+    play.index,
+    play.order.length,
+    play.recorded,
+    play.settings.order,
+  ]);
 
   const poolCount = useMemo(
     () => countriesForContinents(settings.continents).length,
@@ -97,7 +113,8 @@ export function QuizApp() {
 
   function begin(from: QuizSettings) {
     const order = shuffle(countriesForContinents(from.continents));
-    if (order.length === 0 || (!from.showMap && !from.showFlag)) return;
+    if (order.length === 0) return;
+    if (from.order !== "free" && !from.showMap && !from.showFlag) return;
     dispatch({
       type: "start",
       settings: from,
@@ -146,6 +163,8 @@ export function QuizApp() {
           onMiss={() => dispatch({ type: "miss" })}
           onSkip={() => dispatch({ type: "skip" })}
           onRevealNext={() => dispatch({ type: "reveal-next" })}
+          onName={(iso2) => dispatch({ type: "name", iso2 })}
+          onUnknown={() => dispatch({ type: "unknown" })}
           onEnd={() => {
             setEndReason("ended");
             setPhase("results");
@@ -157,6 +176,7 @@ export function QuizApp() {
           order={play.order}
           recorded={play.recorded}
           endReason={endReason}
+          free={play.settings.order === "free"}
           onAgain={() => begin(play.settings)}
           onSettings={() => setPhase("settings")}
         />

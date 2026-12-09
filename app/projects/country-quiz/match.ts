@@ -53,17 +53,18 @@ function targetsOf(country: Country): string[] {
   return [country.name, ...country.aliases];
 }
 
-/**
- * Accept the guess when this country is the unique closest name in the whole list,
- * and the typo is small relative to that name.
- */
-export function matchesCountry(
+type NearestMatch = {
+  iso2: string;
+  dist: number;
+  length: number;
+};
+
+function nearestMatch(
   guess: string,
-  country: Country,
   all: readonly Country[],
-): boolean {
+): NearestMatch | null {
   const compacted = compact(guess);
-  if (compacted.length < 2) return false;
+  if (compacted.length < 2) return null;
 
   let bestDist = Number.POSITIVE_INFINITY;
   let bestLength = 0;
@@ -92,9 +93,36 @@ export function matchesCountry(
     }
   }
 
-  if (winners.length !== 1 || winners[0] !== country.iso2) return false;
-  if (bestDist === 0) return true;
+  if (winners.length !== 1) return null;
+  return { iso2: winners[0], dist: bestDist, length: bestLength };
+}
 
-  const limit = bestLength <= 8 ? 1 : 2;
-  return bestDist <= limit && bestDist / bestLength <= 0.34;
+function withinLimit(dist: number, length: number) {
+  if (dist === 0) return true;
+  const limit = length <= 8 ? 1 : 2;
+  return dist <= limit && dist / length <= 0.34;
+}
+
+/** The country this guess names, when it is a close unique match. */
+export function findMatchingCountry(
+  guess: string,
+  all: readonly Country[],
+): Country | null {
+  const hit = nearestMatch(guess, all);
+  if (!hit || !withinLimit(hit.dist, hit.length)) return null;
+  return all.find((country) => country.iso2 === hit.iso2) ?? null;
+}
+
+/**
+ * Accept the guess when this country is the unique closest name in the whole list,
+ * and the typo is small relative to that name.
+ */
+export function matchesCountry(
+  guess: string,
+  country: Country,
+  all: readonly Country[],
+): boolean {
+  const hit = nearestMatch(guess, all);
+  if (!hit || hit.iso2 !== country.iso2) return false;
+  return withinLimit(hit.dist, hit.length);
 }

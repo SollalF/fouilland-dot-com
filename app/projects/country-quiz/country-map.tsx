@@ -20,6 +20,8 @@ const LAND_STROKE =
 const TARGET_FILL =
   "color-mix(in oklch, var(--primary) 16%, var(--background))";
 const TARGET_STROKE = "var(--primary)";
+const FOUND_STROKE =
+  "color-mix(in oklch, var(--primary) 45%, var(--foreground))";
 
 const geography = world as never;
 
@@ -29,8 +31,8 @@ function mercatorY(lat: number) {
   return Math.log(Math.tan(Math.PI / 4 + phi / 2));
 }
 
-function projectionFor(country: Country) {
-  if (country.iso2 === "AQ") {
+function projectionForBox(bbox: Country["bbox"], polar: boolean) {
+  if (polar) {
     return {
       projection: "geoAzimuthalEqualArea" as const,
       projectionConfig: {
@@ -41,7 +43,7 @@ function projectionFor(country: Country) {
     };
   }
 
-  const [west, south, east, north] = country.bbox;
+  const [west, south, east, north] = bbox;
   const lonSpan = Math.max(east - west, 0.8);
   const latSpan = Math.max(mercatorY(north) - mercatorY(south), 0.012);
   const scale = Math.min(
@@ -58,10 +60,48 @@ function projectionFor(country: Country) {
   };
 }
 
+function projectionFor(country: Country) {
+  return projectionForBox(country.bbox, country.iso2 === "AQ");
+}
+
+function overviewBox(pool: readonly Country[]): Country["bbox"] {
+  if (pool.length === 0) return [-180, -55, 180, 75];
+  let west = 180;
+  let south = 90;
+  let east = -180;
+  let north = -90;
+  for (const country of pool) {
+    const [boxWest, boxSouth, boxEast, boxNorth] = country.bbox;
+    west = Math.min(west, boxWest);
+    south = Math.min(south, boxSouth);
+    east = Math.max(east, boxEast);
+    north = Math.max(north, boxNorth);
+  }
+  if (east - west > 160 || north - south > 110) {
+    return [-180, -55, 180, 75];
+  }
+  const padLon = Math.max((east - west) * 0.08, 1);
+  const padLat = Math.max((north - south) * 0.08, 1);
+  return [
+    Math.max(-180, west - padLon),
+    Math.max(-85, south - padLat),
+    Math.min(180, east + padLon),
+    Math.min(85, north + padLat),
+  ];
+}
+
 function gestureCenter(country: Country): [number, number] {
   if (country.iso2 === "AQ") return [0, -90];
   const [west, south, east, north] = country.bbox;
   return [(west + east) / 2, (south + north) / 2];
+}
+
+function sameIds(left: readonly string[], right: readonly string[]) {
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
 }
 
 function allowMapGesture(event: Event) {
@@ -77,10 +117,35 @@ function allowMapGesture(event: Event) {
   return !(event as MouseEvent).button;
 }
 
-function CountryMapInner({ country }: { country: Country }) {
-  const frame = useMemo(() => projectionFor(country), [country]);
-  const numeric = COUNTRY_NUMERIC[country.iso2];
-  const center = gestureCenter(country);
+function CountryMapInner({
+  focus,
+  highlighted,
+  pool,
+}: {
+  focus: Country | null;
+  highlighted: readonly string[];
+  pool: readonly Country[];
+}) {
+  const bounds = useMemo(() => overviewBox(pool), [pool]);
+  const frame = useMemo(
+    () =>
+      focus
+        ? projectionFor(focus)
+        : projectionForBox(bounds, pool.length === 1 && pool[0]?.iso2 === "AQ"),
+    [bounds, focus, pool],
+  );
+  const highlightedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const iso2 of highlighted) {
+      const numeric = COUNTRY_NUMERIC[iso2];
+      if (numeric) ids.add(numeric);
+    }
+    return ids;
+  }, [highlighted]);
+  const focusNumeric = focus ? COUNTRY_NUMERIC[focus.iso2] : undefined;
+  const center: [number, number] = focus
+    ? gestureCenter(focus)
+    : [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2];
 
   return (
     <div className="country-quiz-map h-full min-h-0 w-full overflow-hidden bg-muted/40">
@@ -99,7 +164,7 @@ function CountryMapInner({ country }: { country: Country }) {
         aria-label="Outline map of the country. Drag to move, pinch to zoom."
       >
         <ZoomableGroup
-          key={country.iso2}
+          key={focus?.iso2 ?? "overview"}
           center={center}
           zoom={1}
           minZoom={0.4}
@@ -109,22 +174,34 @@ function CountryMapInner({ country }: { country: Country }) {
           <Geographies geography={geography}>
             {({ geographies }) => {
               const ordered = [...geographies].sort((a, b) => {
-                const aTarget = String(a.id ?? "").padStart(3, "0") === numeric;
-                const bTarget = String(b.id ?? "").padStart(3, "0") === numeric;
-                return Number(aTarget) - Number(bTarget);
+                const aId = String(a.id ?? "").padStart(3, "0");
+                const bId = String(b.id ?? "").padStart(3, "0");
+                const rank = (id: string) => {
+                  if (id === focusNumeric) return 2;
+                  if (highlightedIds.has(id)) return 1;
+                  return 0;
+                };
+                return rank(aId) - rank(bId);
               });
 
               return ordered.map((geo) => {
-                const target =
-                  String(geo.id ?? "").padStart(3, "0") === numeric;
+                const id = String(geo.id ?? "").padStart(3, "0");
+                const found = highlightedIds.has(id);
+                const latest = id === focusNumeric;
                 return (
                   <Geography
                     key={geo.rsmKey}
                     geography={geo}
                     tabIndex={-1}
-                    fill={target ? TARGET_FILL : LAND_FILL}
-                    stroke={target ? TARGET_STROKE : LAND_STROKE}
-                    strokeWidth={target ? 1.25 : 0.6}
+                    fill={found ? TARGET_FILL : LAND_FILL}
+                    stroke={
+                      latest
+                        ? TARGET_STROKE
+                        : found
+                          ? FOUND_STROKE
+                          : LAND_STROKE
+                    }
+                    strokeWidth={latest ? 1.6 : found ? 1.1 : 0.6}
                     strokeLinejoin="round"
                     style={{ outline: "none", touchAction: "none" }}
                   />
@@ -140,5 +217,8 @@ function CountryMapInner({ country }: { country: Country }) {
 
 export const CountryMap = memo(
   CountryMapInner,
-  (previous, next) => previous.country.iso2 === next.country.iso2,
+  (previous, next) =>
+    previous.focus?.iso2 === next.focus?.iso2 &&
+    previous.pool === next.pool &&
+    sameIds(previous.highlighted, next.highlighted),
 );

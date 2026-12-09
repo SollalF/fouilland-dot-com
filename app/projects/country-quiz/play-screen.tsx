@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { countries } from "./countries";
 import { CountryMap } from "./country-map";
 import { FlagImage, flagUrl } from "./flags";
-import { matchesCountry } from "./match";
+import { findMatchingCountry, matchesCountry } from "./match";
 import type { Feedback, PlayState } from "./play-state";
 
 function formatRemaining(ms: number) {
@@ -17,13 +17,17 @@ function formatRemaining(ms: number) {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-function feedbackText(feedback: Feedback, attemptsLeft: number) {
+function feedbackText(feedback: Feedback, attemptsLeft: number, free: boolean) {
+  if (feedback.kind === "named") return feedback.name;
+  if (feedback.kind === "already") return "Already named.";
+  if (feedback.kind === "outside") return "Not in this round.";
+  if (feedback.kind === "unknown") return "Not a match.";
   if (feedback.kind === "correct") return "Correct";
   if (feedback.kind === "miss-done") return "Not a match.";
   if (feedback.kind === "miss") {
     return `Not a match. ${feedback.left} ${feedback.left === 1 ? "attempt" : "attempts"} left.`;
   }
-  if (attemptsLeft > 1) {
+  if (!free && attemptsLeft > 1) {
     return `${attemptsLeft} attempts left`;
   }
   return "";
@@ -36,6 +40,8 @@ export function PlayScreen({
   onMiss,
   onSkip,
   onRevealNext,
+  onName,
+  onUnknown,
   onEnd,
 }: {
   play: PlayState;
@@ -44,42 +50,63 @@ export function PlayScreen({
   onMiss: () => void;
   onSkip: () => void;
   onRevealNext: () => void;
+  onName: (iso2: string) => void;
+  onUnknown: () => void;
   onEnd: () => void;
 }) {
   const country = play.order[play.index];
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
-  const { showMap, showFlag } = play.settings;
+  const { showMap, showFlag, order } = play.settings;
+  const free = order === "free";
+  const foundIds = play.recorded
+    .filter((answer) => answer.outcome === "correct")
+    .map((answer) => answer.iso2);
+  const focusCountry = free
+    ? (play.order.find((item) => item.iso2 === play.focusIso) ?? null)
+    : country;
 
   useEffect(() => {
+    if (free) return;
     setDraft("");
-  }, [country?.iso2, play.attemptsLeft]);
+  }, [country?.iso2, free, play.attemptsLeft]);
 
   useEffect(() => {
     if (play.feedback.kind === "reveal") nextRef.current?.focus();
   }, [play.feedback]);
 
   useEffect(() => {
-    if (!showFlag) return;
+    if (!showFlag || free) return;
     const upcoming = play.order[play.index + 1];
     if (!upcoming) return;
     const image = new Image();
     image.src = flagUrl(upcoming.iso2, 640);
-  }, [play.index, play.order, showFlag]);
+  }, [free, play.index, play.order, showFlag]);
 
   if (!country) return null;
 
   const remaining =
     play.endsAt == null ? null : formatRemaining(play.endsAt - now);
   const lowTime = play.endsAt != null && play.endsAt - now <= 60_000;
-  const message = feedbackText(play.feedback, play.attemptsLeft);
+  const message = feedbackText(play.feedback, play.attemptsLeft, free);
   const revealing = play.feedback.kind === "reveal";
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const guess = draft.trim();
     if (!guess || play.locked) return;
+    if (free) {
+      const match = findMatchingCountry(guess, countries);
+      setDraft("");
+      if (!match) {
+        onUnknown();
+      } else {
+        onName(match.iso2);
+      }
+      requestAnimationFrame(() => inputRef.current?.focus());
+      return;
+    }
     if (matchesCountry(guess, country, countries)) {
       onCorrect();
       return;
@@ -95,11 +122,14 @@ export function PlayScreen({
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex shrink-0 items-start justify-between gap-2 px-4 pt-3">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold">Name this country</h1>
+          <h1 className="text-base font-semibold">
+            {free ? "Name any country" : "Name this country"}
+          </h1>
           <p className="mt-0.5 flex gap-3 text-sm text-foreground/75 tabular-nums">
             <span>
-              {Math.min(play.index + 1, play.order.length)} of{" "}
-              {play.order.length}
+              {free
+                ? `${foundIds.length} of ${play.order.length}`
+                : `${Math.min(play.index + 1, play.order.length)} of ${play.order.length}`}
             </span>
             {remaining ? (
               <span className={cn(lowTime && "font-semibold text-destructive")}>
@@ -119,19 +149,25 @@ export function PlayScreen({
       </header>
 
       <div className="relative mt-2 min-h-[140px] flex-1">
-        {showMap ? <CountryMap country={country} /> : null}
-        {showMap && showFlag ? (
+        {showMap ? (
+          <CountryMap
+            focus={focusCountry}
+            highlighted={free ? foundIds : [country.iso2]}
+            pool={free ? play.order : [country]}
+          />
+        ) : null}
+        {showMap && showFlag && focusCountry ? (
           <div className="pointer-events-none absolute top-3 left-3 z-10 overflow-hidden rounded-md border bg-background shadow-sm">
             <FlagImage
-              key={country.iso2}
-              iso2={country.iso2}
+              key={focusCountry.iso2}
+              iso2={focusCountry.iso2}
               width={320}
               alt=""
               className="h-14 w-24 object-cover sm:h-16 sm:w-28"
             />
           </div>
         ) : null}
-        {!showMap && showFlag ? (
+        {!showMap && showFlag && !free ? (
           <div className="flex h-full items-center justify-center p-4">
             <FlagImage
               key={country.iso2}
@@ -185,21 +221,25 @@ export function PlayScreen({
               >
                 Guess
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-12 shrink-0 px-3"
-                disabled={play.locked}
-                onClick={onSkip}
-              >
-                Skip
-              </Button>
+              {free ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 shrink-0 px-3"
+                  disabled={play.locked}
+                  onClick={onSkip}
+                >
+                  Skip
+                </Button>
+              )}
             </div>
             <p
               aria-live="polite"
               className={cn(
                 "mt-2 min-h-5 text-sm",
-                play.feedback.kind === "correct" && "font-medium text-success",
+                (play.feedback.kind === "correct" ||
+                  play.feedback.kind === "named") &&
+                  "font-medium text-success",
                 (play.feedback.kind === "miss" ||
                   play.feedback.kind === "miss-done") &&
                   "text-destructive",

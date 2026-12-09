@@ -11,6 +11,7 @@ import {
   TIME_CHOICES,
   type QuizSettings,
   type RevealMode,
+  type RoundOrder,
   type WrongMode,
 } from "./settings";
 
@@ -58,7 +59,9 @@ export function SettingsScreen({
   onStart: () => void;
 }) {
   const [clueHint, setClueHint] = useState(false);
-  const canStart = poolCount > 0 && (settings.showMap || settings.showFlag);
+  const free = settings.order === "free";
+  const canStart =
+    poolCount > 0 && (free || settings.showMap || settings.showFlag);
 
   function toggleContinent(continent: Continent) {
     const selected = settings.continents.includes(continent);
@@ -71,6 +74,10 @@ export function SettingsScreen({
   }
 
   function setShowMap(next: boolean) {
+    if (free && !next) {
+      setClueHint(true);
+      return;
+    }
     if (!next && !settings.showFlag) {
       setClueHint(true);
       return;
@@ -95,6 +102,37 @@ export function SettingsScreen({
         <p className="mt-1 max-w-[40ch] text-base text-foreground/75">
           Settings stay on this device.
         </p>
+
+        <section className="mt-6">
+          <h2 className="text-base font-semibold">Round</h2>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(
+              [
+                ["prompted", "One by one"],
+                ["free", "Any order"],
+              ] as const
+            ).map(([value, label]) => (
+              <Choice
+                key={value}
+                pressed={settings.order === value}
+                onClick={() =>
+                  onChange({
+                    ...settings,
+                    order: value satisfies RoundOrder,
+                    showMap: value === "free" ? true : settings.showMap,
+                  })
+                }
+              >
+                {label}
+              </Choice>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-foreground/75">
+            {free
+              ? "Type any country in the set. Each one you name stays marked on the map."
+              : "Each country is shown for you to name."}
+          </p>
+        </section>
 
         <fieldset className="mt-6">
           <div className="flex items-center justify-between gap-3">
@@ -149,7 +187,9 @@ export function SettingsScreen({
             />
           </div>
           <p className="text-sm text-foreground/75">
-            Country outlines, zoomed to the country.
+            {free
+              ? "The map stays on. Named countries stay marked."
+              : "Country outlines, zoomed to the country."}
           </p>
           <div className="mt-3 flex min-h-12 items-center justify-between gap-3">
             <Label htmlFor="quiz-flag" className="flex-1 py-2 text-base">
@@ -164,7 +204,9 @@ export function SettingsScreen({
           </div>
           {clueHint ? (
             <p className="text-sm text-foreground" role="status">
-              Leave the map, the flag, or both turned on.
+              {free
+                ? "The map stays on in an any-order round."
+                : "Leave the map, the flag, or both turned on."}
             </p>
           ) : null}
         </section>
@@ -203,106 +245,115 @@ export function SettingsScreen({
             </>
           ) : (
             <p className="text-sm text-foreground/75">
-              The quiz ends when every country has been played.
+              {free
+                ? "The round ends when every country has been named."
+                : "The quiz ends when every country has been played."}
             </p>
           )}
         </section>
 
-        <section className="mt-6">
-          <h2 className="text-base font-semibold">Show the answer</h2>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(
-              [
-                ["end", "At the end"],
-                ["wrong", "When wrong"],
-              ] as const
-            ).map(([value, label]) => (
-              <Choice
-                key={value}
-                pressed={settings.reveal === value}
-                onClick={() =>
-                  onChange({ ...settings, reveal: value satisfies RevealMode })
-                }
-              >
-                {label}
-              </Choice>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-6">
-          <h2 className="text-base font-semibold">Wrong guess</h2>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(
-              [
-                ["advance", "Next country"],
-                ["retry", "Extra tries"],
-              ] as const
-            ).map(([value, label]) => (
-              <Choice
-                key={value}
-                pressed={settings.onWrong === value}
-                onClick={() =>
-                  onChange({
-                    ...settings,
-                    onWrong: value satisfies WrongMode,
-                  })
-                }
-              >
-                {label}
-              </Choice>
-            ))}
-          </div>
-          {settings.onWrong === "retry" ? (
-            <div className="mt-3 flex min-h-12 items-center justify-between gap-3">
-              <span className="text-base" id="quiz-attempts-label">
-                Attempts
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="size-11"
-                  aria-label="Fewer attempts"
-                  disabled={settings.maxAttempts <= 2}
-                  onClick={() =>
-                    onChange({
-                      ...settings,
-                      maxAttempts: Math.max(2, settings.maxAttempts - 1),
-                    })
-                  }
-                >
-                  <Minus />
-                </Button>
-                <span
-                  className="w-6 text-center text-base tabular-nums"
-                  aria-labelledby="quiz-attempts-label"
-                >
-                  {settings.maxAttempts}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="size-11"
-                  aria-label="More attempts"
-                  disabled={settings.maxAttempts >= 5}
-                  onClick={() =>
-                    onChange({
-                      ...settings,
-                      maxAttempts: Math.min(5, settings.maxAttempts + 1),
-                    })
-                  }
-                >
-                  <Plus />
-                </Button>
+        {free ? null : (
+          <>
+            <section className="mt-6">
+              <h2 className="text-base font-semibold">Show the answer</h2>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["end", "At the end"],
+                    ["wrong", "When wrong"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Choice
+                    key={value}
+                    pressed={settings.reveal === value}
+                    onClick={() =>
+                      onChange({
+                        ...settings,
+                        reveal: value satisfies RevealMode,
+                      })
+                    }
+                  >
+                    {label}
+                  </Choice>
+                ))}
               </div>
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-foreground/75">
-              One wrong guess moves on. You can still skip.
-            </p>
-          )}
-        </section>
+            </section>
+
+            <section className="mt-6">
+              <h2 className="text-base font-semibold">Wrong guess</h2>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["advance", "Next country"],
+                    ["retry", "Extra tries"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Choice
+                    key={value}
+                    pressed={settings.onWrong === value}
+                    onClick={() =>
+                      onChange({
+                        ...settings,
+                        onWrong: value satisfies WrongMode,
+                      })
+                    }
+                  >
+                    {label}
+                  </Choice>
+                ))}
+              </div>
+              {settings.onWrong === "retry" ? (
+                <div className="mt-3 flex min-h-12 items-center justify-between gap-3">
+                  <span className="text-base" id="quiz-attempts-label">
+                    Attempts
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="size-11"
+                      aria-label="Fewer attempts"
+                      disabled={settings.maxAttempts <= 2}
+                      onClick={() =>
+                        onChange({
+                          ...settings,
+                          maxAttempts: Math.max(2, settings.maxAttempts - 1),
+                        })
+                      }
+                    >
+                      <Minus />
+                    </Button>
+                    <span
+                      className="w-6 text-center text-base tabular-nums"
+                      aria-labelledby="quiz-attempts-label"
+                    >
+                      {settings.maxAttempts}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="size-11"
+                      aria-label="More attempts"
+                      disabled={settings.maxAttempts >= 5}
+                      onClick={() =>
+                        onChange({
+                          ...settings,
+                          maxAttempts: Math.min(5, settings.maxAttempts + 1),
+                        })
+                      }
+                    >
+                      <Plus />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-2 text-sm text-foreground/75">
+                  One wrong guess moves on. You can still skip.
+                </p>
+              )}
+            </section>
+          </>
+        )}
       </div>
 
       <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

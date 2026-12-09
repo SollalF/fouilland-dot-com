@@ -9,7 +9,11 @@ export type Feedback =
   | { kind: "miss"; left: number }
   | { kind: "correct"; token: number }
   | { kind: "miss-done"; token: number }
-  | { kind: "reveal" };
+  | { kind: "reveal" }
+  | { kind: "named"; name: string }
+  | { kind: "already"; name: string }
+  | { kind: "outside" }
+  | { kind: "unknown" };
 
 export type RecordedAnswer = {
   iso2: string;
@@ -25,6 +29,7 @@ export type PlayState = {
   locked: boolean;
   settings: QuizSettings;
   endsAt: number | null;
+  focusIso: string | null;
 };
 
 export type PlayAction =
@@ -38,6 +43,8 @@ export type PlayAction =
   | { type: "correct" }
   | { type: "miss" }
   | { type: "skip" }
+  | { type: "name"; iso2: string }
+  | { type: "unknown" }
   | { type: "reveal-next" }
   | { type: "advance" }
   | { type: "resolve-wrong" };
@@ -58,8 +65,10 @@ export const EMPTY_PLAY: PlayState = {
     reveal: "end",
     onWrong: "retry",
     maxAttempts: 3,
+    order: "prompted",
   },
   endsAt: null,
+  focusIso: null,
 };
 
 function step(state: PlayState, outcome: Outcome | null): PlayState {
@@ -90,6 +99,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       locked: false,
       settings: action.settings,
       endsAt: action.endsAt,
+      focusIso: null,
     };
   }
 
@@ -159,6 +169,33 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
     case "reveal-next": {
       if (state.feedback.kind !== "reveal") return state;
       return step(state, null);
+    }
+    case "name": {
+      if (state.settings.order !== "free" || state.locked) return state;
+      const match = state.order.find((item) => item.iso2 === action.iso2);
+      if (!match) {
+        return { ...state, feedback: { kind: "outside" } };
+      }
+      if (state.recorded.some((answer) => answer.iso2 === match.iso2)) {
+        return {
+          ...state,
+          focusIso: match.iso2,
+          feedback: { kind: "already", name: match.name },
+        };
+      }
+      return {
+        ...state,
+        focusIso: match.iso2,
+        recorded: [
+          ...state.recorded,
+          { iso2: match.iso2, outcome: "correct" },
+        ],
+        feedback: { kind: "named", name: match.name },
+      };
+    }
+    case "unknown": {
+      if (state.settings.order !== "free" || state.locked) return state;
+      return { ...state, feedback: { kind: "unknown" } };
     }
     case "skip": {
       if (state.locked) return state;

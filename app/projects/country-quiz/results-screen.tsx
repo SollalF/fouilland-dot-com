@@ -16,10 +16,19 @@ function headline(reason: EndReason) {
   return "Ended early";
 }
 
-export function shareText(correct: number, total: number, unreached: number) {
+export function shareText(
+  correct: number,
+  total: number,
+  unreached: number,
+  free: boolean,
+) {
   const percent = total === 0 ? 0 : Math.round((correct / total) * 100);
-  const base = `I scored ${correct}/${total} (${percent}%) on the country quiz.`;
-  if (unreached > 0) return `${base} ${unreached} not reached.`;
+  const base = free
+    ? `I named ${correct}/${total} (${percent}%) on the country quiz.`
+    : `I scored ${correct}/${total} (${percent}%) on the country quiz.`;
+  if (unreached > 0) {
+    return `${base} ${unreached} ${free ? "not named" : "not reached"}.`;
+  }
   return base;
 }
 
@@ -27,12 +36,14 @@ export function ResultsScreen({
   order,
   recorded,
   endReason,
+  free,
   onAgain,
   onSettings,
 }: {
   order: Country[];
   recorded: RecordedAnswer[];
   endReason: EndReason;
+  free: boolean;
   onAgain: () => void;
   onSettings: () => void;
 }) {
@@ -59,7 +70,7 @@ export function ResultsScreen({
   const total = order.length;
   const percent = total === 0 ? 0 : Math.round((correct.length / total) * 100);
   const href = `https://wa.me/?text=${encodeURIComponent(
-    shareText(correct.length, total, unreached.length),
+    shareText(correct.length, total, unreached.length, free),
   )}`;
 
   return (
@@ -70,11 +81,13 @@ export function ResultsScreen({
           {percent}%
         </p>
         <p className="mt-1 text-base">
-          {correct.length} of {total} correct
+          {correct.length} of {total} {free ? "named" : "correct"}
         </p>
-        <p className="text-sm text-foreground/75">
-          {recorded.length} of {total} reached
-        </p>
+        {free ? null : (
+          <p className="text-sm text-foreground/75">
+            {recorded.length} of {total} reached
+          </p>
+        )}
 
         <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
           <CountryList title="Correct" countries={correct} empty="None" />
@@ -115,7 +128,7 @@ export function ResultsScreen({
         {unreached.length > 0 ? (
           <details className="mt-6">
             <summary className="min-h-12 cursor-pointer text-base font-semibold">
-              Not reached ({unreached.length})
+              {free ? "Not named" : "Not reached"} ({unreached.length})
             </summary>
             <p className="mt-1 text-sm leading-6 text-foreground/80">
               {unreached.map((country) => country.name).join(", ")}
