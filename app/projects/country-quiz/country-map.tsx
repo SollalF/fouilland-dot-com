@@ -1,7 +1,12 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import { ComposableMap, Geographies, Geography } from "react-simple-maps";
+import {
+  ComposableMap,
+  Geographies,
+  Geography,
+  ZoomableGroup,
+} from "react-simple-maps";
 import world from "world-atlas/countries-50m.json";
 import type { Country } from "./countries";
 import { COUNTRY_NUMERIC } from "./country-numeric";
@@ -53,46 +58,61 @@ function projectionFor(country: Country) {
   };
 }
 
+function gestureCenter(country: Country): [number, number] {
+  if (country.iso2 === "AQ") return [0, -90];
+  const [west, south, east, north] = country.bbox;
+  return [(west + east) / 2, (south + north) / 2];
+}
+
 function CountryMapInner({ country }: { country: Country }) {
   const frame = useMemo(() => projectionFor(country), [country]);
   const numeric = COUNTRY_NUMERIC[country.iso2];
+  const center = gestureCenter(country);
 
   return (
-    <div className="h-full min-h-0 w-full overflow-hidden bg-muted/40">
+    <div className="h-full min-h-0 w-full touch-none overflow-hidden bg-muted/40">
       <ComposableMap
         width={VIEW_W}
         height={VIEW_H}
         projection={frame.projection}
         projectionConfig={frame.projectionConfig}
-        className="h-full w-full"
-        role="img"
-        aria-label="Outline map of the country"
+        className="h-full w-full touch-none"
+        aria-label="Outline map of the country. Drag to move, pinch to zoom."
       >
-        <Geographies geography={geography}>
-          {({ geographies }) => {
-            const ordered = [...geographies].sort((a, b) => {
-              const aTarget = String(a.id ?? "").padStart(3, "0") === numeric;
-              const bTarget = String(b.id ?? "").padStart(3, "0") === numeric;
-              return Number(aTarget) - Number(bTarget);
-            });
+        <ZoomableGroup
+          key={country.iso2}
+          center={center}
+          zoom={1}
+          minZoom={1}
+          maxZoom={8}
+        >
+          <Geographies geography={geography}>
+            {({ geographies }) => {
+              const ordered = [...geographies].sort((a, b) => {
+                const aTarget = String(a.id ?? "").padStart(3, "0") === numeric;
+                const bTarget = String(b.id ?? "").padStart(3, "0") === numeric;
+                return Number(aTarget) - Number(bTarget);
+              });
 
-            return ordered.map((geo) => {
-              const target = String(geo.id ?? "").padStart(3, "0") === numeric;
-              return (
-                <Geography
-                  key={geo.rsmKey}
-                  geography={geo}
-                  tabIndex={-1}
-                  fill={target ? TARGET_FILL : LAND_FILL}
-                  stroke={target ? TARGET_STROKE : LAND_STROKE}
-                  strokeWidth={target ? 1.25 : 0.6}
-                  strokeLinejoin="round"
-                  style={{ outline: "none" }}
-                />
-              );
-            });
-          }}
-        </Geographies>
+              return ordered.map((geo) => {
+                const target =
+                  String(geo.id ?? "").padStart(3, "0") === numeric;
+                return (
+                  <Geography
+                    key={geo.rsmKey}
+                    geography={geo}
+                    tabIndex={-1}
+                    fill={target ? TARGET_FILL : LAND_FILL}
+                    stroke={target ? TARGET_STROKE : LAND_STROKE}
+                    strokeWidth={target ? 1.25 : 0.6}
+                    strokeLinejoin="round"
+                    style={{ outline: "none" }}
+                  />
+                );
+              });
+            }}
+          </Geographies>
+        </ZoomableGroup>
       </ComposableMap>
     </div>
   );
