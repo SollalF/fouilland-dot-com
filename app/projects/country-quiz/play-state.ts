@@ -162,6 +162,18 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
     }
     case "skip": {
       if (state.locked) return state;
+      if (state.settings.reveal === "wrong") {
+        return {
+          ...state,
+          locked: true,
+          attemptsLeft: 0,
+          recorded: [
+            ...state.recorded,
+            { iso2: country.iso2, outcome: "skipped" },
+          ],
+          feedback: { kind: "reveal" },
+        };
+      }
       return step(state, "skipped");
     }
     default:
