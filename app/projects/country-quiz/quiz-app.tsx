@@ -177,6 +177,8 @@ export function QuizApp() {
           recorded={play.recorded}
           endReason={endReason}
           free={play.settings.order === "free"}
+          settings={play.settings}
+          startedAt={play.startedAt}
           onAgain={() => begin(play.settings)}
           onSettings={() => setPhase("settings")}
         />

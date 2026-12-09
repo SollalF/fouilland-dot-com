@@ -28,6 +28,7 @@ import {
   type EndReason,
   type RecordedAnswer,
 } from "./play-state";
+import type { QuizSettings } from "./settings";
 
 type SliceKey = "right" | "wrong" | "skipped" | "remaining";
 
@@ -64,11 +65,21 @@ const SQUARE = {
   skipped: "⬜",
 } as const;
 
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.round(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes === 0) return `${seconds}s`;
+  return `${minutes}m ${seconds}s`;
+}
+
 export function shareText(
   recorded: readonly RecordedAnswer[],
   total: number,
   free: boolean,
   bestStreak = 0,
+  settings?: QuizSettings,
+  startedAt?: number | null,
 ) {
   const correct = recorded.filter(
     (answer) => answer.outcome === "correct",
@@ -79,6 +90,30 @@ export function shareText(
   const lines = [
     !free && bestStreak >= 2 ? `${title} · streak ${bestStreak}` : title,
   ];
+
+  // Mode line
+  const modeParts: string[] = [];
+  if (free) {
+    modeParts.push("free mode");
+  } else {
+    modeParts.push("prompted mode");
+  }
+  if (settings) {
+    if (settings.reveal === "wrong") modeParts.push("reveal on miss");
+    if (settings.onWrong === "advance") modeParts.push("advance on miss");
+  }
+  lines.push(`Mode: ${modeParts.join(", ")}`);
+
+  // Regions line
+  if (settings && settings.continents.length > 0) {
+    lines.push(`Regions: ${settings.continents.join(", ")}`);
+  }
+
+  // Completion time
+  if (startedAt != null) {
+    const elapsed = Date.now() - startedAt;
+    lines.push(`Time: ${formatDuration(elapsed)}`);
+  }
 
   if (recorded.length > 0) {
     lines.push("");
@@ -115,6 +150,8 @@ export function ResultsScreen({
   recorded,
   endReason,
   free,
+  settings,
+  startedAt,
   onAgain,
   onSettings,
 }: {
@@ -122,6 +159,8 @@ export function ResultsScreen({
   recorded: RecordedAnswer[];
   endReason: EndReason;
   free: boolean;
+  settings: QuizSettings;
+  startedAt: number | null;
   onAgain: () => void;
   onSettings: () => void;
 }) {
@@ -179,7 +218,7 @@ export function ResultsScreen({
   const total = order.length;
   const percent = total === 0 ? 0 : Math.round((counts.right / total) * 100);
   const streak = free ? null : answerStreak(recorded);
-  const text = shareText(recorded, total, free, streak?.best ?? 0);
+  const text = shareText(recorded, total, free, streak?.best ?? 0, settings, startedAt);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

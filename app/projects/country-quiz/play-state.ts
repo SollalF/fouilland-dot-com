@@ -29,6 +29,7 @@ export type PlayState = {
   locked: boolean;
   settings: QuizSettings;
   endsAt: number | null;
+  startedAt: number | null;
   focusIso: string | null;
 };
 
@@ -82,6 +83,7 @@ export const EMPTY_PLAY: PlayState = {
     order: "prompted",
   },
   endsAt: null,
+  startedAt: null,
   focusIso: null,
 };
 
@@ -113,6 +115,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       locked: false,
       settings: action.settings,
       endsAt: action.endsAt,
+      startedAt: Date.now(),
       focusIso: null,
     };
   }
