@@ -18,16 +18,16 @@ const VIEW_H = 520;
 const LAND_FILL = "var(--background)";
 // Strong enough to read on light and dark themes. Shared borders are drawn
 // once, on top of the fills, so a neighbor cannot cover half the stroke.
+// Already-named countries keep that same stroke. Only the country in focus
+// is redrawn, in the text color, so it is the one outline that stands out.
 const LAND_STROKE =
   "color-mix(in oklch, var(--foreground) 62%, var(--background))";
-const TARGET_FILL =
-  "color-mix(in oklch, var(--primary) 16%, var(--background))";
-const TARGET_STROKE = "var(--primary)";
-const FOUND_STROKE =
-  "color-mix(in oklch, var(--primary) 45%, var(--foreground))";
+const FOUND_FILL = "color-mix(in oklch, var(--primary) 16%, var(--background))";
+const FOCUS_FILL =
+  "color-mix(in oklch, var(--foreground) 18%, var(--background))";
+const FOCUS_STROKE = "var(--foreground)";
 const LAND_STROKE_WIDTH = 1.35;
-const FOUND_STROKE_WIDTH = 2;
-const TARGET_STROKE_WIDTH = 2.75;
+const FOCUS_STROKE_WIDTH = 2.75;
 
 const geography = world as never;
 
@@ -231,22 +231,27 @@ function CountryMapInner({
                 };
                 return rank(aId) - rank(bId);
               });
-              const marked = ordered.filter((geo) => {
-                const id = String(geo.id ?? "").padStart(3, "0");
-                return id === focusNumeric || highlightedIds.has(id);
-              });
+              const focusGeo = focusNumeric
+                ? ordered.find(
+                    (geo) =>
+                      String(geo.id ?? "").padStart(3, "0") === focusNumeric,
+                  )
+                : undefined;
 
               return (
                 <>
                   {ordered.map((geo) => {
                     const id = String(geo.id ?? "").padStart(3, "0");
+                    const focused = id === focusNumeric;
                     const found = highlightedIds.has(id);
                     return (
                       <Geography
                         key={geo.rsmKey}
                         geography={geo}
                         tabIndex={-1}
-                        fill={found ? TARGET_FILL : LAND_FILL}
+                        fill={
+                          focused ? FOCUS_FILL : found ? FOUND_FILL : LAND_FILL
+                        }
                         stroke="none"
                         style={{
                           outline: "none",
@@ -270,30 +275,24 @@ function CountryMapInner({
                       strokeWidth={LAND_STROKE_WIDTH}
                     />
                   ) : null}
-                  {marked.map((geo) => {
-                    const id = String(geo.id ?? "").padStart(3, "0");
-                    const latest = id === focusNumeric;
-                    return (
-                      <Geography
-                        key={`${geo.rsmKey}-stroke`}
-                        geography={geo}
-                        tabIndex={-1}
-                        fill="none"
-                        stroke={latest ? TARGET_STROKE : FOUND_STROKE}
-                        strokeWidth={
-                          latest ? TARGET_STROKE_WIDTH : FOUND_STROKE_WIDTH
-                        }
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                        vectorEffect="non-scaling-stroke"
-                        style={{
-                          outline: "none",
-                          pointerEvents: "none",
-                          touchAction: "none",
-                        }}
-                      />
-                    );
-                  })}
+                  {focusGeo ? (
+                    <Geography
+                      key={`${focusGeo.rsmKey}-stroke`}
+                      geography={focusGeo}
+                      tabIndex={-1}
+                      fill="none"
+                      stroke={FOCUS_STROKE}
+                      strokeWidth={FOCUS_STROKE_WIDTH}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                      style={{
+                        outline: "none",
+                        pointerEvents: "none",
+                        touchAction: "none",
+                      }}
+                    />
+                  ) : null}
                 </>
               );
             }}
@@ -302,27 +301,17 @@ function CountryMapInner({
             {({ geographies: shapes }) =>
               shapes.map((geo) => {
                 const id = String(geo.id ?? "").padStart(3, "0");
+                const focused = id === focusNumeric;
                 const found = highlightedIds.has(id);
-                const latest = id === focusNumeric;
                 return (
                   <Geography
                     key={geo.rsmKey}
                     geography={geo}
                     tabIndex={-1}
-                    fill={found ? TARGET_FILL : LAND_FILL}
-                    stroke={
-                      latest
-                        ? TARGET_STROKE
-                        : found
-                          ? FOUND_STROKE
-                          : LAND_STROKE
-                    }
+                    fill={focused ? FOCUS_FILL : found ? FOUND_FILL : LAND_FILL}
+                    stroke={focused ? FOCUS_STROKE : LAND_STROKE}
                     strokeWidth={
-                      latest
-                        ? TARGET_STROKE_WIDTH
-                        : found
-                          ? FOUND_STROKE_WIDTH
-                          : LAND_STROKE_WIDTH
+                      focused ? FOCUS_STROKE_WIDTH : LAND_STROKE_WIDTH
                     }
                     strokeLinejoin="round"
                     strokeLinecap="round"
