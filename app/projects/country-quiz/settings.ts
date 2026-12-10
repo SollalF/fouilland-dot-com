@@ -173,8 +173,13 @@ export function sanitizeSettings(value: unknown): QuizSettings {
 
   const order = parsed.order === "free" ? "free" : "prompted";
   let showMap = parsed.showMap !== false;
-  const showFlag = parsed.showFlag === true;
-  if (order === "free" || (!showMap && !showFlag)) showMap = true;
+  let showFlag = parsed.showFlag === true;
+  if (order === "free") {
+    showMap = true;
+    showFlag = false;
+  } else if (!showMap && !showFlag) {
+    showMap = true;
+  }
 
   const maxAttempts = Math.min(
     5,

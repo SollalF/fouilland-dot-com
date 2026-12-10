@@ -89,6 +89,7 @@ export function SettingsScreen({
   }
 
   function setShowFlag(next: boolean) {
+    if (free) return;
     if (!next && !settings.showMap) {
       setClueHint(true);
       return;
@@ -124,6 +125,7 @@ export function SettingsScreen({
                     ...settings,
                     order: value satisfies RoundOrder,
                     showMap: value === "free" ? true : settings.showMap,
+                    showFlag: value === "free" ? false : settings.showFlag,
                   })
                 }
               >
@@ -201,11 +203,17 @@ export function SettingsScreen({
             </Label>
             <Switch
               id="quiz-flag"
-              checked={settings.showFlag}
+              checked={free ? false : settings.showFlag}
+              disabled={free}
               onCheckedChange={setShowFlag}
               aria-label="Show the flag"
             />
           </div>
+          {free ? (
+            <p className="text-sm text-foreground/75">
+              Flags stay off in an any-order round.
+            </p>
+          ) : null}
           {clueHint ? (
             <p className="text-sm text-foreground" role="status">
               {free

@@ -10,18 +10,24 @@ import {
 import world from "world-atlas/countries-50m.json";
 import type { Country } from "./countries";
 import { COUNTRY_NUMERIC } from "./country-numeric";
+import { kosovo } from "./kosovo";
 
 const VIEW_W = 400;
 const VIEW_H = 520;
 
 const LAND_FILL = "var(--background)";
+// Strong enough to read on light and dark themes. Shared borders are drawn
+// once, on top of the fills, so a neighbor cannot cover half the stroke.
 const LAND_STROKE =
-  "color-mix(in oklch, var(--foreground) 28%, var(--background))";
+  "color-mix(in oklch, var(--foreground) 62%, var(--background))";
 const TARGET_FILL =
   "color-mix(in oklch, var(--primary) 16%, var(--background))";
 const TARGET_STROKE = "var(--primary)";
 const FOUND_STROKE =
   "color-mix(in oklch, var(--primary) 45%, var(--foreground))";
+const LAND_STROKE_WIDTH = 1.35;
+const FOUND_STROKE_WIDTH = 2;
+const TARGET_STROKE_WIDTH = 2.75;
 
 const geography = world as never;
 
@@ -75,7 +81,7 @@ function fullMapZoom(frame: ReturnType<typeof projectionForBox>) {
   const farthest = Math.max(yLimit - yCenter, yLimit + yCenter) * scale;
   const fitWidth = VIEW_W / (scale * 2 * Math.PI);
   const fitHeight = VIEW_H / (farthest * 2);
-  const wrapped = (((centerLon + 180) % 360) + 360) % 360 - 180;
+  const wrapped = ((((centerLon + 180) % 360) + 360) % 360) - 180;
   const fromDateLine = (180 - Math.abs(wrapped)) / 180;
   // Shapes near the date line draw past the usual world width.
   const factor = 0.46 + 0.42 * fromDateLine;
@@ -120,6 +126,29 @@ function sameIds(left: readonly string[], right: readonly string[]) {
     if (left[index] !== right[index]) return false;
   }
   return true;
+}
+
+function MapLine({
+  d,
+  stroke,
+  strokeWidth,
+}: {
+  d: string;
+  stroke: string;
+  strokeWidth: number;
+}) {
+  return (
+    <path
+      d={d}
+      fill="none"
+      stroke={stroke}
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      vectorEffect="non-scaling-stroke"
+      style={{ pointerEvents: "none" }}
+    />
+  );
 }
 
 function allowMapGesture(event: Event) {
@@ -191,7 +220,7 @@ function CountryMapInner({
           filterZoomEvent={allowMapGesture}
         >
           <Geographies geography={geography}>
-            {({ geographies }) => {
+            {({ geographies, borders, outline }) => {
               const ordered = [...geographies].sort((a, b) => {
                 const aId = String(a.id ?? "").padStart(3, "0");
                 const bId = String(b.id ?? "").padStart(3, "0");
@@ -202,8 +231,76 @@ function CountryMapInner({
                 };
                 return rank(aId) - rank(bId);
               });
+              const marked = ordered.filter((geo) => {
+                const id = String(geo.id ?? "").padStart(3, "0");
+                return id === focusNumeric || highlightedIds.has(id);
+              });
 
-              return ordered.map((geo) => {
+              return (
+                <>
+                  {ordered.map((geo) => {
+                    const id = String(geo.id ?? "").padStart(3, "0");
+                    const found = highlightedIds.has(id);
+                    return (
+                      <Geography
+                        key={geo.rsmKey}
+                        geography={geo}
+                        tabIndex={-1}
+                        fill={found ? TARGET_FILL : LAND_FILL}
+                        stroke="none"
+                        style={{
+                          outline: "none",
+                          pointerEvents: "none",
+                          touchAction: "none",
+                        }}
+                      />
+                    );
+                  })}
+                  {outline?.svgPath ? (
+                    <MapLine
+                      d={outline.svgPath}
+                      stroke={LAND_STROKE}
+                      strokeWidth={LAND_STROKE_WIDTH}
+                    />
+                  ) : null}
+                  {borders?.svgPath ? (
+                    <MapLine
+                      d={borders.svgPath}
+                      stroke={LAND_STROKE}
+                      strokeWidth={LAND_STROKE_WIDTH}
+                    />
+                  ) : null}
+                  {marked.map((geo) => {
+                    const id = String(geo.id ?? "").padStart(3, "0");
+                    const latest = id === focusNumeric;
+                    return (
+                      <Geography
+                        key={`${geo.rsmKey}-stroke`}
+                        geography={geo}
+                        tabIndex={-1}
+                        fill="none"
+                        stroke={latest ? TARGET_STROKE : FOUND_STROKE}
+                        strokeWidth={
+                          latest ? TARGET_STROKE_WIDTH : FOUND_STROKE_WIDTH
+                        }
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                        style={{
+                          outline: "none",
+                          pointerEvents: "none",
+                          touchAction: "none",
+                        }}
+                      />
+                    );
+                  })}
+                </>
+              );
+            }}
+          </Geographies>
+          <Geographies geography={kosovo}>
+            {({ geographies: shapes }) =>
+              shapes.map((geo) => {
                 const id = String(geo.id ?? "").padStart(3, "0");
                 const found = highlightedIds.has(id);
                 const latest = id === focusNumeric;
@@ -220,13 +317,25 @@ function CountryMapInner({
                           ? FOUND_STROKE
                           : LAND_STROKE
                     }
-                    strokeWidth={latest ? 1.6 : found ? 1.1 : 0.6}
+                    strokeWidth={
+                      latest
+                        ? TARGET_STROKE_WIDTH
+                        : found
+                          ? FOUND_STROKE_WIDTH
+                          : LAND_STROKE_WIDTH
+                    }
                     strokeLinejoin="round"
-                    style={{ outline: "none", touchAction: "none" }}
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    style={{
+                      outline: "none",
+                      pointerEvents: "none",
+                      touchAction: "none",
+                    }}
                   />
                 );
-              });
-            }}
+              })
+            }
           </Geographies>
         </ZoomableGroup>
       </ComposableMap>

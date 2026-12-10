@@ -66,6 +66,8 @@ export function PlayScreen({
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  const draftCarries = useRef(false);
+  const reclaimFocus = useRef(false);
   const { showMap, showFlag, order } = play.settings;
   const free = order === "free";
   const foundIds = play.recorded
@@ -76,8 +78,18 @@ export function PlayScreen({
     : country;
 
   useEffect(() => {
+    const release = (event: PointerEvent) => {
+      if (event.target !== inputRef.current) reclaimFocus.current = false;
+    };
+    document.addEventListener("pointerdown", release, true);
+    return () => document.removeEventListener("pointerdown", release, true);
+  }, []);
+
+  useEffect(() => {
     if (free) return;
-    setDraft("");
+    if (!draftCarries.current) setDraft("");
+    draftCarries.current = false;
+    inputRef.current?.focus({ preventScroll: true });
   }, [country?.iso2, free, play.attemptsLeft]);
 
   useEffect(() => {
@@ -105,31 +117,38 @@ export function PlayScreen({
     streak?.current ?? 0,
   );
   const revealing = play.feedback.kind === "reveal";
+  const highlighted = free
+    ? foundIds
+    : foundIds.includes(country.iso2)
+      ? foundIds
+      : [...foundIds, country.iso2];
+
+  function focusGuess(field: HTMLInputElement | null = inputRef.current) {
+    reclaimFocus.current = true;
+    field?.focus({ preventScroll: true });
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const guess = draft.trim();
     if (!guess || play.locked) return;
+    setDraft("");
+    draftCarries.current = false;
+    focusGuess();
     if (free) {
       const match = findMatchingCountry(guess, countries);
-      setDraft("");
       if (!match) {
         onUnknown();
       } else {
         onName(match.iso2);
       }
-      requestAnimationFrame(() => inputRef.current?.focus());
       return;
     }
     if (matchesCountry(guess, country, countries)) {
       onCorrect();
       return;
     }
-    const willRetry = play.attemptsLeft > 1;
     onMiss();
-    if (willRetry) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
   }
 
   return (
@@ -177,7 +196,7 @@ export function PlayScreen({
         {showMap ? (
           <CountryMap
             focus={focusCountry}
-            highlighted={free ? foundIds : [country.iso2]}
+            highlighted={highlighted}
             pool={free ? play.order : [country]}
           />
         ) : null}
@@ -227,8 +246,16 @@ export function PlayScreen({
               <Input
                 ref={inputRef}
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                disabled={play.locked}
+                onChange={(event) => {
+                  draftCarries.current = true;
+                  setDraft(event.target.value);
+                }}
+                onBlur={(event) => {
+                  if (!reclaimFocus.current) return;
+                  const field = event.currentTarget;
+                  if (!field.isConnected) return;
+                  field.focus({ preventScroll: true });
+                }}
                 placeholder="Country name"
                 aria-label="Country name"
                 autoCapitalize="none"
@@ -252,7 +279,11 @@ export function PlayScreen({
                   variant="outline"
                   className="h-12 shrink-0 px-3"
                   disabled={play.locked}
-                  onClick={onSkip}
+                  onClick={() => {
+                    draftCarries.current = false;
+                    setDraft("");
+                    onSkip();
+                  }}
                 >
                   Skip
                 </Button>

@@ -34,7 +34,7 @@ function shuffle<T>(items: readonly T[]): T[] {
 
 export function QuizApp() {
   const router = useRouter();
-  const { ref, height } = useAvailableHeight();
+  const { ref, style } = useAvailableHeight();
   const [ready, setReady] = useState(false);
   const [fromShare, setFromShare] = useState(false);
   const [settings, setSettings] = useState<QuizSettings>(DEFAULT_SETTINGS);
@@ -144,14 +144,12 @@ export function QuizApp() {
     setPhase("play");
   }
 
-  const shellStyle = height ? { height } : undefined;
-
   return (
     <div
       ref={ref}
-      style={shellStyle}
+      style={style}
       className={
-        height
+        style
           ? "flex flex-col overflow-hidden bg-background touch-manipulation"
           : "flex min-h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-background touch-manipulation"
       }
