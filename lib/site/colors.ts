@@ -1,6 +1,6 @@
 import { toHex } from "color2k";
 
-export type SiteColorRole = "primary" | "text" | "background";
+export type SiteColorRole = "primary" | "accent" | "text" | "background";
 
 export type SiteColorValues = Record<SiteColorRole, string>;
 
@@ -16,6 +16,13 @@ export const ROLE_COLOR_PRESETS: Record<SiteColorRole, RoleColorPreset[]> = {
     { label: "Lagoon", color: "#06B6D4" },
     { label: "Mango Sunset", color: "#FB923C" },
     { label: "Laser Lime", color: "#84CC16" },
+  ],
+  accent: [
+    { label: "Coral", color: "#F75D45" },
+    { label: "Amber", color: "#F59E0B" },
+    { label: "Sky", color: "#0EA5E9" },
+    { label: "Violet", color: "#8B5CF6" },
+    { label: "Mint", color: "#10B981" },
   ],
   text: [
     { label: "Midnight Ink", color: "#1E1B4B" },
@@ -35,12 +42,14 @@ export const ROLE_COLOR_PRESETS: Record<SiteColorRole, RoleColorPreset[]> = {
 
 export const SITE_COLOR_ROLES: SiteColorRole[] = [
   "primary",
+  "accent",
   "text",
   "background",
 ];
 
 export const SITE_COLOR_LABELS: Record<SiteColorRole, string> = {
   primary: "Primary",
+  accent: "Accent",
   text: "Text",
   background: "Background",
 };
@@ -123,6 +132,7 @@ function normalizeStoredColors(
 
   return normalizeSiteColors({
     primary: parsed.primary,
+    accent: typeof parsed.accent === "string" ? parsed.accent : parsed.primary,
     text,
     background: parsed.background,
   });

@@ -54,6 +54,7 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
     label: "Coral",
     colors: {
       primary: "#F75D45",
+      accent: "#F75D45",
       text: "#F2F0EE",
       background: "#0F0F0F",
     },
@@ -65,6 +66,7 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
     label: "Light",
     colors: {
       primary: "#3538CD",
+      accent: "#3538CD",
       text: "#1E1B4B",
       background: "#FFFFFF",
     },
@@ -76,6 +78,7 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
     label: "Dark",
     colors: {
       primary: "#CBD5E1",
+      accent: "#CBD5E1",
       text: "#E2E8F0",
       background: "#0F172A",
     },
@@ -87,6 +90,7 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
     label: "Hacker",
     colors: {
       primary: "#00FF41",
+      accent: "#00FF41",
       text: "#33FF33",
       background: "#0A0F0A",
     },
@@ -98,6 +102,7 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
     label: "PolyU",
     colors: {
       primary: "#A02337",
+      accent: "#A02337",
       text: "#E8E0D8",
       background: "#1A1210",
     },
@@ -109,6 +114,7 @@ export const SITE_THEMES: Record<SitePresetThemeId, SiteTheme> = {
     label: "LGBT",
     colors: {
       primary: "#750787",
+      accent: "#750787",
       text: "#F8F5FF",
       background: "#14061C",
     },

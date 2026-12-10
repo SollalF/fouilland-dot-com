@@ -9,18 +9,22 @@
 }
 
 /*
- * Color system — 3 base colors, everything else derived as shades.
+ * Color system — 4 base colors, everything else derived as shades.
  *
  * Default values live in :root and can be customized at runtime
  * from the color picker.
  *
- *   --site-primary     → buttons, links, accents, neutral UI tints
+ *   --site-primary     → buttons, links, neutral UI tints
+ *   --site-accent      → highlights, such as the focused country
  *   --site-text        → body text, headings, labels
  *   --site-background  → page surface
+ *
+ * --accent stays a quiet hover surface. It is not the theme accent.
  */
 
 :root {
   --site-primary: #f75d45;
+  --site-accent: #f75d45;
   --site-text: #f2f0ee;
   --site-background: #0f0f0f;
 
@@ -155,6 +159,7 @@
   --color-popover: var(--site-background);
   --color-popover-foreground: var(--site-text);
   --color-primary: var(--site-primary);
+  --color-site-accent: var(--site-accent);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-primary-subtle: var(--primary-subtle);

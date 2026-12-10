@@ -19,13 +19,12 @@ const LAND_FILL = "var(--background)";
 // Strong enough to read on light and dark themes. Shared borders are drawn
 // once, on top of the fills, so a neighbor cannot cover half the stroke.
 // Already-named countries keep that same stroke. Only the country in focus
-// is redrawn, in the text color, so it is the one outline that stands out.
+// is filled and outlined in the accent color, so it is the one that stands out.
 const LAND_STROKE =
   "color-mix(in oklch, var(--foreground) 62%, var(--background))";
 const FOUND_FILL = "color-mix(in oklch, var(--primary) 16%, var(--background))";
-const FOCUS_FILL =
-  "color-mix(in oklch, var(--foreground) 18%, var(--background))";
-const FOCUS_STROKE = "var(--foreground)";
+const FOCUS_FILL = "var(--site-accent)";
+const FOCUS_STROKE = "var(--site-accent)";
 const LAND_STROKE_WIDTH = 1.35;
 const FOCUS_STROKE_WIDTH = 2.75;
 
