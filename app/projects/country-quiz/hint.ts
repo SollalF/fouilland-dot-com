@@ -43,16 +43,38 @@ function tokenLabel(token: Token): string {
   return word(`"${token.sample}"`, `"${token.sample}"`);
 }
 
-function lettersOf(name: string): string[] {
-  return [...name].filter((char) => LETTER.test(char));
+export type HintMark =
+  | { type: "letter"; value: string }
+  | { type: "blank" }
+  | { type: "space" }
+  | { type: "symbol"; value: string };
+
+/** One mark per letter. Blanks stay separate so they can be counted. */
+export function hintMarks(name: string, level: number): HintMark[] {
+  if (level < 1) return [];
+  const chars = [...name];
+  const letterIndexes = chars.flatMap((char, index) =>
+    LETTER.test(char) ? [index] : [],
+  );
+  const first = letterIndexes[0];
+  const last = letterIndexes[letterIndexes.length - 1];
+  return chars.map((char, index) => {
+    if (char === " ") return { type: "space" };
+    if (!LETTER.test(char)) return { type: "symbol", value: char };
+    if (level >= 2 && index === first) return { type: "letter", value: char };
+    if (level >= 3 && index === last && first !== last) {
+      return { type: "letter", value: char };
+    }
+    return { type: "blank" };
+  });
 }
 
-/** Level 1 is the letter and space counts. Later levels append the end letters. */
-export function hintText(name: string, level: number): string {
+/** Spoken form of the pattern, for the hint's accessible name. */
+export function hintDescription(name: string, level: number): string {
   if (level < 1) return "";
   const structure = tokensOf(name).map(tokenLabel).join(", ");
   if (!structure) return "";
-  const letters = lettersOf(name);
+  const letters = [...name].filter((char) => LETTER.test(char));
   const first = letters[0];
   const last = letters[letters.length - 1];
   let text = structure;

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { countries } from "./countries";
 import { CountryMap } from "./country-map";
 import { FlagImage, flagUrl } from "./flags";
-import { hintText } from "./hint";
+import { hintDescription, hintMarks } from "./hint";
 import { findMatchingCountry, matchesCountry } from "./match";
 import { answerStreak, type Feedback, type PlayState } from "./play-state";
 
@@ -221,10 +221,46 @@ export function PlayScreen({
       </header>
       {!free && play.hintLevel > 0 ? (
         <p
-          className="shrink-0 px-4 pt-2 text-base leading-snug font-medium"
+          className="flex shrink-0 flex-wrap items-end gap-x-1 gap-y-2 px-4 pt-2 text-lg leading-none"
           aria-live="polite"
+          aria-label={hintDescription(country.name, play.hintLevel)}
         >
-          {hintText(country.name, play.hintLevel)}
+          {hintMarks(country.name, play.hintLevel).map((mark, index) => {
+            if (mark.type === "space") {
+              return <span key={index} className="w-2" aria-hidden />;
+            }
+            if (mark.type === "symbol") {
+              return (
+                <span
+                  key={index}
+                  className="inline-flex h-7 items-end px-0.5 pb-0.5"
+                  aria-hidden
+                >
+                  {mark.value}
+                </span>
+              );
+            }
+            if (mark.type === "letter") {
+              return (
+                <span
+                  key={index}
+                  className="inline-flex h-7 w-4 items-end justify-center font-semibold"
+                  aria-hidden
+                >
+                  {mark.value}
+                </span>
+              );
+            }
+            return (
+              <span
+                key={index}
+                className="inline-flex h-7 w-4 items-end justify-center"
+                aria-hidden
+              >
+                <span className="mb-1.5 h-1 w-3 rounded-full bg-foreground" />
+              </span>
+            );
+          })}
         </p>
       ) : null}
 
@@ -278,6 +314,21 @@ export function PlayScreen({
           </div>
         ) : (
           <form autoComplete="off" onSubmit={submit}>
+            <p
+              aria-live="polite"
+              className={cn(
+                "mb-2 min-h-5 text-sm",
+                (play.feedback.kind === "correct" ||
+                  play.feedback.kind === "named") &&
+                  "font-medium text-success",
+                (play.feedback.kind === "miss" ||
+                  play.feedback.kind === "miss-done") &&
+                  "text-destructive",
+                play.feedback.kind === "idle" && "text-foreground/75",
+              )}
+            >
+              {message}
+            </p>
             <div className="flex items-center gap-2">
               <Input
                 ref={inputRef}
@@ -325,21 +376,6 @@ export function PlayScreen({
                 </Button>
               )}
             </div>
-            <p
-              aria-live="polite"
-              className={cn(
-                "mt-2 min-h-5 text-sm",
-                (play.feedback.kind === "correct" ||
-                  play.feedback.kind === "named") &&
-                  "font-medium text-success",
-                (play.feedback.kind === "miss" ||
-                  play.feedback.kind === "miss-done") &&
-                  "text-destructive",
-                play.feedback.kind === "idle" && "text-foreground/75",
-              )}
-            >
-              {message}
-            </p>
           </form>
         )}
       </div>
