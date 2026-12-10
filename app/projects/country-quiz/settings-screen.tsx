@@ -140,7 +140,7 @@ export function SettingsScreen({
           <p className="mt-2 text-sm text-foreground/75">
             {free
               ? "Type any country in the set. Each one you name stays marked on the map."
-              : "Each country is shown for you to name."}
+              : "Each country is shown for you to name. Hints show the length, then the first letter, then the last."}
           </p>
         </section>
 

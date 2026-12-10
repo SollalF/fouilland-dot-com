@@ -194,6 +194,7 @@ export function QuizApp() {
           onCorrect={() => dispatch({ type: "correct" })}
           onMiss={() => dispatch({ type: "miss" })}
           onSkip={() => dispatch({ type: "skip" })}
+          onHint={() => dispatch({ type: "hint" })}
           onRevealNext={() => dispatch({ type: "reveal-next" })}
           onName={(iso2) => dispatch({ type: "name", iso2 })}
           onUnknown={() => dispatch({ type: "unknown" })}

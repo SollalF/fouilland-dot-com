@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, Flame, RotateCcw, Share2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Flame,
+  Lightbulb,
+  RotateCcw,
+  Share2,
+} from "lucide-react";
 import { Pie, PieChart } from "recharts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -23,6 +30,7 @@ import {
   type Country,
 } from "./countries";
 import { FlagImage } from "./flags";
+import { hintDepthLabel, hintUsageLine } from "./hint";
 import {
   answerStreak,
   type EndReason,
@@ -30,10 +38,11 @@ import {
 } from "./play-state";
 import { quizShareUrl, QUIZ_PAGE_URL, type QuizSettings } from "./settings";
 
-type SliceKey = "right" | "wrong" | "skipped" | "remaining";
+type SliceKey = "right" | "hinted" | "wrong" | "skipped" | "remaining";
 
 const SLICE_COLOR: Record<SliceKey, string> = {
   right: "var(--success)",
+  hinted: "oklch(from var(--primary) l c calc(h + 70))",
   wrong: "var(--destructive)",
   skipped: "var(--muted-foreground)",
   remaining: "color-mix(in oklch, var(--foreground) 18%, var(--background))",
@@ -51,6 +60,7 @@ function headline(reason: EndReason) {
 
 function sliceLabel(key: SliceKey, free: boolean) {
   if (key === "right") return free ? "Named" : "Right";
+  if (key === "hinted") return "With a hint";
   if (key === "wrong") return "Wrong";
   if (key === "skipped") return "Skipped";
   return free ? "Not named" : "Not reached";
@@ -60,9 +70,17 @@ const GRID_WIDTH = 8;
 
 const SQUARE = {
   correct: "🟩",
+  hinted: "🟨",
   wrong: "🟥",
   skipped: "⬜",
 } as const;
+
+type SquareKey = keyof typeof SQUARE;
+
+function squareKey(answer: RecordedAnswer): SquareKey {
+  if (answer.outcome === "correct" && answer.hints > 0) return "hinted";
+  return answer.outcome;
+}
 
 function formatDuration(ms: number): string {
   const totalSeconds = Math.round(ms / 1000);
@@ -108,6 +126,11 @@ export function shareText(
   }
   lines.push(`Mode: ${modeParts.join(", ")}`);
 
+  if (!free) {
+    const usage = hintUsageLine(recorded);
+    lines.push(usage ? `Hints: ${usage}` : "Hints: 0");
+  }
+
   // Regions line
   if (settings && settings.continents.length > 0) {
     lines.push(`Regions: ${settings.continents.join(", ")}`);
@@ -125,15 +148,16 @@ export function shareText(
       lines.push(
         recorded
           .slice(index, index + GRID_WIDTH)
-          .map((answer) => SQUARE[answer.outcome])
+          .map((answer) => SQUARE[squareKey(answer)])
           .join(""),
       );
     }
 
-    const used = new Set(recorded.map((answer) => answer.outcome));
+    const used = new Set(recorded.map((answer) => squareKey(answer)));
     const key = (
       [
         ["correct", free ? "named" : "right"],
+        ["hinted", "with a hint"],
         ["wrong", "wrong"],
         ["skipped", "skipped"],
       ] as const
@@ -171,9 +195,15 @@ export function ResultsScreen({
   onAgain: () => void;
   onSettings: () => void;
 }) {
-  const outcomeByIso = new Map(
-    recorded.map((answer) => [answer.iso2, answer.outcome]),
-  );
+  const lastByIso = new Map<string, RecordedAnswer>();
+  const depthByIso = new Map<string, number>();
+  for (const answer of recorded) {
+    lastByIso.set(answer.iso2, answer);
+    depthByIso.set(
+      answer.iso2,
+      Math.max(depthByIso.get(answer.iso2) ?? 0, answer.hints),
+    );
+  }
   const seen = new Set<string>();
   const uniqueOrder = order.filter((country) => {
     if (seen.has(country.iso2)) return false;
@@ -183,28 +213,32 @@ export function ResultsScreen({
   const rows = uniqueOrder
     .map((country) => {
       const known = countryByIso(country.iso2) ?? country;
-      const outcome = outcomeByIso.get(country.iso2);
+      const outcome = lastByIso.get(country.iso2)?.outcome;
+      const hintDepth = depthByIso.get(country.iso2) ?? 0;
       const bucket: SliceKey =
-        outcome === "correct"
-          ? "right"
-          : outcome === "skipped"
-            ? "skipped"
-            : outcome === "wrong"
-              ? "wrong"
-              : "remaining";
-      return { country: known, bucket };
+        outcome === "correct" && hintDepth > 0
+          ? "hinted"
+          : outcome === "correct"
+            ? "right"
+            : outcome === "skipped"
+              ? "skipped"
+              : outcome === "wrong"
+                ? "wrong"
+                : "remaining";
+      return { country: known, bucket, hintDepth };
     })
     .sort((a, b) => byName(a.country, b.country));
 
   const counts: Record<SliceKey, number> = {
     right: 0,
+    hinted: 0,
     wrong: 0,
     skipped: 0,
     remaining: 0,
   };
   for (const row of rows) counts[row.bucket] += 1;
 
-  const slices = (["right", "wrong", "skipped", "remaining"] as const)
+  const slices = (["right", "hinted", "wrong", "skipped", "remaining"] as const)
     .filter((key) => counts[key] > 0)
     .map((key) => ({
       key,
@@ -215,6 +249,7 @@ export function ResultsScreen({
 
   const chartConfig = {
     right: { label: sliceLabel("right", free), color: SLICE_COLOR.right },
+    hinted: { label: "With a hint", color: SLICE_COLOR.hinted },
     wrong: { label: "Wrong", color: SLICE_COLOR.wrong },
     skipped: { label: "Skipped", color: SLICE_COLOR.skipped },
     remaining: {
@@ -229,7 +264,9 @@ export function ResultsScreen({
   })).filter((group) => group.rows.length > 0);
 
   const total = uniqueOrder.length;
-  const percent = total === 0 ? 0 : Math.round((counts.right / total) * 100);
+  const solved = counts.right + counts.hinted;
+  const percent = total === 0 ? 0 : Math.round((solved / total) * 100);
+  const hintLine = free ? "" : hintUsageLine(recorded);
   const streak = free ? null : answerStreak(recorded);
   const text = shareText(
     recorded,
@@ -248,7 +285,7 @@ export function ResultsScreen({
           {percent}%
         </p>
         <p className="mt-1 text-base">
-          {counts.right} of {total} {free ? "named" : "right"}
+          {solved} of {total} {free ? "named" : "right"}
         </p>
         {streak && streak.best > 0 ? (
           <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-foreground/75">
@@ -256,6 +293,12 @@ export function ResultsScreen({
             Best streak <span className="tabular-nums">{streak.best}</span>
           </p>
         ) : null}
+        {free ? null : (
+          <p className="mt-1 flex items-start gap-1.5 text-sm text-foreground/75">
+            <Lightbulb className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>{hintLine || "No hints"}</span>
+          </p>
+        )}
 
         {slices.length > 0 ? (
           <div className="mt-4">
@@ -431,10 +474,12 @@ function ContinentSection({
   free,
 }: {
   continent: Continent;
-  rows: { country: Country; bucket: SliceKey }[];
+  rows: { country: Country; bucket: SliceKey; hintDepth: number }[];
   free: boolean;
 }) {
-  const summary = (["right", "wrong", "skipped", "remaining"] as const)
+  const summary = (
+    ["right", "hinted", "wrong", "skipped", "remaining"] as const
+  )
     .filter((key) => rows.some((row) => row.bucket === key))
     .map(
       (key) =>
@@ -453,35 +498,42 @@ function ContinentSection({
       </CollapsibleTrigger>
       <CollapsibleContent className="pb-3">
         <div className="flex flex-col gap-4">
-          {(["right", "wrong", "skipped", "remaining"] as const).map((key) => {
-            const items = rows.filter((row) => row.bucket === key);
-            if (items.length === 0) return null;
-            return (
-              <section key={key}>
-                <h3 className="text-sm font-semibold">
-                  {sliceLabel(key, free)} ({items.length})
-                </h3>
-                <ul className="mt-1 flex flex-col gap-1">
-                  {items.map(({ country }) => (
-                    <li
-                      key={country.iso2}
-                      className="flex items-center gap-3 py-1.5"
-                    >
-                      <FlagImage
-                        iso2={country.iso2}
-                        width={80}
-                        alt=""
-                        className="h-7 w-10 shrink-0 border object-cover"
-                      />
-                      <span className="min-w-0 flex-1 text-base">
-                        {country.name}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+          {(["right", "hinted", "wrong", "skipped", "remaining"] as const).map(
+            (key) => {
+              const items = rows.filter((row) => row.bucket === key);
+              if (items.length === 0) return null;
+              return (
+                <section key={key}>
+                  <h3 className="text-sm font-semibold">
+                    {sliceLabel(key, free)} ({items.length})
+                  </h3>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {items.map(({ country, hintDepth }) => (
+                      <li
+                        key={country.iso2}
+                        className="flex items-center gap-3 py-1.5"
+                      >
+                        <FlagImage
+                          iso2={country.iso2}
+                          width={80}
+                          alt=""
+                          className="h-7 w-10 shrink-0 border object-cover"
+                        />
+                        <span className="min-w-0 flex-1 text-base">
+                          {country.name}
+                        </span>
+                        {hintDepth > 0 ? (
+                          <span className="shrink-0 text-sm text-foreground/75">
+                            {hintDepthLabel(hintDepth)}
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            },
+          )}
         </div>
       </CollapsibleContent>
     </Collapsible>

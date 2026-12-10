@@ -18,12 +18,16 @@ export type Feedback =
 export type RecordedAnswer = {
   iso2: string;
   outcome: Outcome;
+  /** 0-3. 1 is the letter count, 2 adds the first letter, 3 adds the last. */
+  hints: number;
 };
 
 export type PlayState = {
   order: Country[];
   index: number;
   attemptsLeft: number;
+  /** Hints taken on the country currently on screen. Cleared when it changes. */
+  hintLevel: number;
   recorded: RecordedAnswer[];
   feedback: Feedback;
   locked: boolean;
@@ -44,6 +48,7 @@ export type PlayAction =
   | { type: "correct" }
   | { type: "miss" }
   | { type: "skip" }
+  | { type: "hint" }
   | { type: "name"; iso2: string }
   | { type: "unknown" }
   | { type: "reveal-next" }
@@ -68,6 +73,7 @@ export const EMPTY_PLAY: PlayState = {
   order: [],
   index: 0,
   attemptsLeft: 3,
+  hintLevel: 0,
   recorded: [],
   feedback: { kind: "idle" },
   locked: false,
@@ -106,18 +112,22 @@ export function everyCountryMastered(state: PlayState) {
   return pool.size > 0;
 }
 
-function step(state: PlayState, outcome: Outcome | null): PlayState {
+function withOutcome(state: PlayState, outcome: Outcome): RecordedAnswer[] {
   const country = state.order[state.index];
-  const recorded =
-    outcome && country
-      ? [...state.recorded, { iso2: country.iso2, outcome }]
-      : state.recorded;
+  if (!country) return state.recorded;
+  return [
+    ...state.recorded,
+    { iso2: country.iso2, outcome, hints: state.hintLevel },
+  ];
+}
 
+function step(state: PlayState, outcome: Outcome | null): PlayState {
   return {
     ...state,
-    recorded,
+    recorded: outcome ? withOutcome(state, outcome) : state.recorded,
     index: state.index + 1,
     attemptsLeft: attemptsFor(state.settings),
+    hintLevel: 0,
     locked: false,
     feedback: { kind: "idle" },
   };
@@ -129,6 +139,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       order: action.order,
       index: 0,
       attemptsLeft: action.attemptsLeft,
+      hintLevel: 0,
       recorded: [],
       feedback: { kind: "idle" },
       locked: false,
@@ -156,10 +167,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       return {
         ...state,
         locked: true,
-        recorded: [
-          ...state.recorded,
-          { iso2: country.iso2, outcome: "correct" },
-        ],
+        recorded: withOutcome(state, "correct"),
         feedback: { kind: "correct", token: state.index },
       };
     }
@@ -177,10 +185,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
           feedback: { kind: "miss", left },
         };
       }
-      const recorded = [
-        ...state.recorded,
-        { iso2: country.iso2, outcome: "wrong" as const },
-      ];
+      const recorded = withOutcome(state, "wrong");
       if (answerIsShown(state.settings)) {
         return {
           ...state,
@@ -226,7 +231,10 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       return {
         ...state,
         focusIso: match.iso2,
-        recorded: [...state.recorded, { iso2: match.iso2, outcome: "correct" }],
+        recorded: [
+          ...state.recorded,
+          { iso2: match.iso2, outcome: "correct", hints: 0 },
+        ],
         feedback: { kind: "named", name: match.name },
       };
     }
@@ -241,14 +249,16 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
           ...state,
           locked: true,
           attemptsLeft: 0,
-          recorded: [
-            ...state.recorded,
-            { iso2: country.iso2, outcome: "skipped" },
-          ],
+          recorded: withOutcome(state, "skipped"),
           feedback: { kind: "reveal" },
         };
       }
       return step(state, "skipped");
+    }
+    case "hint": {
+      if (state.locked || state.settings.order === "free") return state;
+      if (state.hintLevel >= 3) return state;
+      return { ...state, hintLevel: state.hintLevel + 1 };
     }
     default:
       return state;

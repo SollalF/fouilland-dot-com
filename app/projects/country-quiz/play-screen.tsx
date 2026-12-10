@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { countries } from "./countries";
 import { CountryMap } from "./country-map";
 import { FlagImage, flagUrl } from "./flags";
+import { hintText } from "./hint";
 import { findMatchingCountry, matchesCountry } from "./match";
 import { answerStreak, type Feedback, type PlayState } from "./play-state";
 
@@ -47,6 +48,7 @@ export function PlayScreen({
   onCorrect,
   onMiss,
   onSkip,
+  onHint,
   onRevealNext,
   onName,
   onUnknown,
@@ -57,6 +59,7 @@ export function PlayScreen({
   onCorrect: () => void;
   onMiss: () => void;
   onSkip: () => void;
+  onHint: () => void;
   onRevealNext: () => void;
   onName: (iso2: string) => void;
   onUnknown: () => void;
@@ -182,15 +185,48 @@ export function PlayScreen({
             ) : null}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-11 shrink-0 px-3"
-          onClick={onEnd}
-        >
-          End
-        </Button>
+        <div className="flex shrink-0 gap-1">
+          {free ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 shrink-0 px-3"
+              disabled={play.locked || play.hintLevel >= 3}
+              aria-label={
+                play.hintLevel >= 3
+                  ? "All hints shown"
+                  : play.hintLevel === 0
+                    ? "Hint: number of letters and spaces"
+                    : play.hintLevel === 1
+                      ? "Hint: first letter"
+                      : "Hint: last letter"
+              }
+              onClick={() => {
+                onHint();
+                focusGuess();
+              }}
+            >
+              Hint
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 shrink-0 px-3"
+            onClick={onEnd}
+          >
+            End
+          </Button>
+        </div>
       </header>
+      {!free && play.hintLevel > 0 ? (
+        <p
+          className="shrink-0 px-4 pt-2 text-base leading-snug font-medium"
+          aria-live="polite"
+        >
+          {hintText(country.name, play.hintLevel)}
+        </p>
+      ) : null}
 
       <div className="relative mt-2 min-h-[140px] flex-1">
         {showMap ? (
