@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -30,6 +29,7 @@ import {
   type Country,
 } from "./countries";
 import { FlagImage } from "./flags";
+import { formatDuration, tallyRound, type SliceKey } from "./history";
 import { hintDepthLabel, hintUsageLine } from "./hint";
 import {
   answerStreak,
@@ -37,8 +37,7 @@ import {
   type RecordedAnswer,
 } from "./play-state";
 import { quizShareUrl, QUIZ_PAGE_URL, type QuizSettings } from "./settings";
-
-type SliceKey = "right" | "hinted" | "wrong" | "skipped" | "remaining";
+import { useShareAction } from "./use-share-action";
 
 const SLICE_COLOR: Record<SliceKey, string> = {
   right: "var(--success)",
@@ -82,14 +81,6 @@ function squareKey(answer: RecordedAnswer): SquareKey {
   return answer.outcome;
 }
 
-function formatDuration(ms: number): string {
-  const totalSeconds = Math.round(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  if (minutes === 0) return `${seconds}s`;
-  return `${minutes}m ${seconds}s`;
-}
-
 export function shareText(
   recorded: readonly RecordedAnswer[],
   total: number,
@@ -97,6 +88,7 @@ export function shareText(
   bestStreak = 0,
   settings?: QuizSettings,
   startedAt?: number | null,
+  finishedAt?: number | null,
 ) {
   const correct = recorded.filter(
     (answer) => answer.outcome === "correct",
@@ -136,9 +128,8 @@ export function shareText(
     lines.push(`Regions: ${settings.continents.join(", ")}`);
   }
 
-  // Completion time
   if (startedAt != null) {
-    const elapsed = Date.now() - startedAt;
+    const elapsed = Math.max(0, (finishedAt ?? Date.now()) - startedAt);
     lines.push(`Time: ${formatDuration(elapsed)}`);
   }
 
@@ -183,6 +174,10 @@ export function ResultsScreen({
   free,
   settings,
   startedAt,
+  finishedAt = null,
+  againLabel = "Try again",
+  backLabel = "Settings",
+  playedLabel = null,
   onAgain,
   onSettings,
 }: {
@@ -192,51 +187,28 @@ export function ResultsScreen({
   free: boolean;
   settings: QuizSettings;
   startedAt: number | null;
+  finishedAt?: number | null;
+  againLabel?: string;
+  backLabel?: string;
+  playedLabel?: string | null;
   onAgain: () => void;
   onSettings: () => void;
 }) {
-  const lastByIso = new Map<string, RecordedAnswer>();
-  const depthByIso = new Map<string, number>();
-  for (const answer of recorded) {
-    lastByIso.set(answer.iso2, answer);
-    depthByIso.set(
-      answer.iso2,
-      Math.max(depthByIso.get(answer.iso2) ?? 0, answer.hints),
-    );
-  }
-  const seen = new Set<string>();
-  const uniqueOrder = order.filter((country) => {
-    if (seen.has(country.iso2)) return false;
-    seen.add(country.iso2);
-    return true;
-  });
-  const rows = uniqueOrder
-    .map((country) => {
-      const known = countryByIso(country.iso2) ?? country;
-      const outcome = lastByIso.get(country.iso2)?.outcome;
-      const hintDepth = depthByIso.get(country.iso2) ?? 0;
-      const bucket: SliceKey =
-        outcome === "correct" && hintDepth > 0
-          ? "hinted"
-          : outcome === "correct"
-            ? "right"
-            : outcome === "skipped"
-              ? "skipped"
-              : outcome === "wrong"
-                ? "wrong"
-                : "remaining";
-      return { country: known, bucket, hintDepth };
+  const tally = tallyRound(
+    order.map((country) => country.iso2),
+    recorded,
+  );
+  const rows = tally.uniqueIso
+    .flatMap((iso2) => {
+      const country =
+        countryByIso(iso2) ?? order.find((item) => item.iso2 === iso2);
+      const detail = tally.bucketByIso.get(iso2);
+      if (!country || !detail) return [];
+      return [{ country, bucket: detail.bucket, hintDepth: detail.hintDepth }];
     })
     .sort((a, b) => byName(a.country, b.country));
 
-  const counts: Record<SliceKey, number> = {
-    right: 0,
-    hinted: 0,
-    wrong: 0,
-    skipped: 0,
-    remaining: 0,
-  };
-  for (const row of rows) counts[row.bucket] += 1;
+  const counts = tally.counts;
 
   const slices = (["right", "hinted", "wrong", "skipped", "remaining"] as const)
     .filter((key) => counts[key] > 0)
@@ -263,9 +235,9 @@ export function ResultsScreen({
     rows: rows.filter((row) => row.country.continents.includes(continent)),
   })).filter((group) => group.rows.length > 0);
 
-  const total = uniqueOrder.length;
-  const solved = counts.right + counts.hinted;
-  const percent = total === 0 ? 0 : Math.round((solved / total) * 100);
+  const total = tally.total;
+  const solved = tally.solved;
+  const percent = tally.percent;
   const hintLine = free ? "" : hintUsageLine(recorded);
   const streak = free ? null : answerStreak(recorded);
   const text = shareText(
@@ -275,12 +247,18 @@ export function ResultsScreen({
     streak?.best ?? 0,
     settings,
     startedAt,
+    finishedAt,
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-4">
-        <p className="text-sm text-foreground/75">{headline(endReason)}</p>
+        {playedLabel ? (
+          <p className="text-sm text-foreground/75">{playedLabel}</p>
+        ) : null}
+        <p className={cn("text-sm text-foreground/75", playedLabel && "mt-1")}>
+          {headline(endReason)}
+        </p>
         <p className="mt-1 text-6xl font-semibold tracking-tight tabular-nums">
           {percent}%
         </p>
@@ -358,63 +336,32 @@ export function ResultsScreen({
       </div>
 
       <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <ShareActions text={text} onAgain={onAgain} onSettings={onSettings} />
+        <ShareActions
+          text={text}
+          againLabel={againLabel}
+          backLabel={backLabel}
+          onAgain={onAgain}
+          onSettings={onSettings}
+        />
       </div>
     </div>
   );
 }
 
-function canUseShareSheet() {
-  return (
-    typeof navigator.share === "function" &&
-    window.matchMedia("(hover: none) and (pointer: coarse)").matches
-  );
-}
-
 function ShareActions({
   text,
+  againLabel,
+  backLabel,
   onAgain,
   onSettings,
 }: {
   text: string;
+  againLabel: string;
+  backLabel: string;
   onAgain: () => void;
   onSettings: () => void;
 }) {
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
-    "idle",
-  );
-
-  useEffect(() => {
-    if (copyState === "idle") return;
-    const id = window.setTimeout(() => setCopyState("idle"), 2000);
-    return () => window.clearTimeout(id);
-  }, [copyState]);
-
-  async function share() {
-    if (canUseShareSheet()) {
-      try {
-        await navigator.share({ text });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
-  }
-
-  const copyMessage =
-    copyState === "copied"
-      ? "Copied to clipboard"
-      : copyState === "failed"
-        ? "Couldn't copy"
-        : "";
+  const { copyState, share, copyMessage } = useShareAction(text);
 
   return (
     <>
@@ -425,7 +372,7 @@ function ShareActions({
           onClick={onAgain}
         >
           <RotateCcw />
-          Try again
+          {againLabel}
         </Button>
         <Button
           type="button"
@@ -462,7 +409,7 @@ function ShareActions({
         className="mt-1 min-h-11 w-full text-sm font-medium text-primary touch-manipulation"
         onClick={onSettings}
       >
-        Settings
+        {backLabel}
       </button>
     </>
   );

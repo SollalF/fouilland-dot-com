@@ -1,8 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { countriesForContinents } from "./countries";
+import {
+  appendHistory,
+  createHistoryEntry,
+  describeEntry,
+  entryCountries,
+  loadHistory,
+  type QuizHistoryEntry,
+} from "./history";
+import { HistoryScreen } from "./history-screen";
 import { PlayScreen } from "./play-screen";
 import {
   EMPTY_PLAY,
@@ -25,7 +41,8 @@ import {
 import { SettingsScreen } from "./settings-screen";
 import { useAvailableHeight } from "./use-available-height";
 
-type Phase = "settings" | "play" | "results";
+type Phase = "settings" | "play" | "results" | "history";
+type ResultsOrigin = "live" | "history" | "settings";
 
 function roundFinished(state: PlayState) {
   if (state.settings.learning && state.settings.order !== "free") {
@@ -55,8 +72,44 @@ export function QuizApp() {
   const [endReason, setEndReason] = useState<EndReason>("ended");
   const [now, setNow] = useState(() => Date.now());
   const [play, dispatch] = useReducer(playReducer, EMPTY_PLAY);
+  const [history, setHistory] = useState<QuizHistoryEntry[]>([]);
+  const [selected, setSelected] = useState<QuizHistoryEntry | null>(null);
+  const [resultsOrigin, setResultsOrigin] = useState<ResultsOrigin>("live");
+  const [liveFinishedAt, setLiveFinishedAt] = useState<number | null>(null);
   const playRef = useRef(play);
+  const savedRound = useRef<number | null>(null);
   playRef.current = play;
+
+  const finish = useCallback((reason: EndReason) => {
+    const current = playRef.current;
+    const keep = current.recorded.length > 0 || reason !== "ended";
+    if (
+      keep &&
+      current.startedAt != null &&
+      current.order.length > 0 &&
+      savedRound.current !== current.startedAt
+    ) {
+      savedRound.current = current.startedAt;
+      const finishedAt = Date.now();
+      setLiveFinishedAt(finishedAt);
+      setHistory(
+        appendHistory(
+          createHistoryEntry({
+            startedAt: current.startedAt,
+            finishedAt,
+            endReason: reason,
+            settings: current.settings,
+            order: current.order,
+            recorded: current.recorded,
+          }),
+        ),
+      );
+    }
+    setEndReason(reason);
+    setResultsOrigin("live");
+    setSelected(null);
+    setPhase("results");
+  }, []);
 
   useEffect(() => {
     const shared = settingsFromSearch(window.location.search);
@@ -66,6 +119,7 @@ export function QuizApp() {
     } else {
       setSettings(loadSettings());
     }
+    setHistory(loadHistory());
     setReady(true);
   }, []);
 
@@ -85,14 +139,13 @@ export function QuizApp() {
       const time = Date.now();
       if (time >= endsAt) {
         const current = playRef.current;
-        setEndReason(roundFinished(current) ? "complete" : "time");
-        setPhase("results");
+        finish(roundFinished(current) ? "complete" : "time");
         return;
       }
       setNow(time);
     }, 250);
     return () => window.clearInterval(id);
-  }, [phase, play.endsAt]);
+  }, [phase, play.endsAt, finish]);
 
   useEffect(() => {
     if (phase !== "play" || play.settings.order === "free") return;
@@ -115,22 +168,17 @@ export function QuizApp() {
       const found = play.recorded.filter(
         (answer) => answer.outcome === "correct",
       ).length;
-      if (found >= play.order.length) {
-        setEndReason("complete");
-        setPhase("results");
-      }
+      if (found >= play.order.length) finish("complete");
       return;
     }
-    if (play.index >= play.order.length) {
-      setEndReason("complete");
-      setPhase("results");
-    }
+    if (play.index >= play.order.length) finish("complete");
   }, [
     phase,
     play.index,
     play.order.length,
     play.recorded,
     play.settings.order,
+    finish,
   ]);
 
   const poolCount = useMemo(
@@ -142,6 +190,10 @@ export function QuizApp() {
     const order = shuffle(countriesForContinents(from.continents));
     if (order.length === 0) return;
     if (from.order !== "free" && !from.showMap && !from.showFlag) return;
+    savedRound.current = null;
+    setSelected(null);
+    setResultsOrigin("live");
+    setLiveFinishedAt(null);
     dispatch({
       type: "start",
       settings: from,
@@ -154,6 +206,24 @@ export function QuizApp() {
     setNow(Date.now());
     setPhase("play");
   }
+
+  function replay(from: QuizSettings) {
+    setFromShare(false);
+    setSettings(from);
+    begin(from);
+  }
+
+  function openEntry(
+    entry: QuizHistoryEntry,
+    origin: Exclude<ResultsOrigin, "live">,
+  ) {
+    setSelected(entry);
+    setResultsOrigin(origin);
+    setPhase("results");
+  }
+
+  const saved = resultsOrigin !== "live" && selected ? selected : null;
+  const described = saved ? describeEntry(saved) : null;
 
   return (
     <div
@@ -177,6 +247,7 @@ export function QuizApp() {
           settings={settings}
           poolCount={poolCount}
           fromShare={fromShare}
+          history={history}
           onChange={(next) => {
             setFromShare(false);
             setSettings(next);
@@ -185,6 +256,17 @@ export function QuizApp() {
             setFromShare(false);
             begin(settings);
           }}
+          onOpenHistory={() => setPhase("history")}
+          onOpenEntry={(entry) => openEntry(entry, "settings")}
+          onReplayEntry={(entry) => replay(entry.settings)}
+        />
+      ) : null}
+      {ready && phase === "history" ? (
+        <HistoryScreen
+          entries={history}
+          onBack={() => setPhase("settings")}
+          onOpen={(entry) => openEntry(entry, "history")}
+          onReplay={(entry) => replay(entry.settings)}
         />
       ) : null}
       {ready && phase === "play" ? (
@@ -198,22 +280,29 @@ export function QuizApp() {
           onRevealNext={() => dispatch({ type: "reveal-next" })}
           onName={(iso2) => dispatch({ type: "name", iso2 })}
           onUnknown={() => dispatch({ type: "unknown" })}
-          onEnd={() => {
-            setEndReason("ended");
-            setPhase("results");
-          }}
+          onEnd={() => finish("ended")}
         />
       ) : null}
       {ready && phase === "results" ? (
         <ResultsScreen
-          order={play.order}
-          recorded={play.recorded}
-          endReason={endReason}
-          free={play.settings.order === "free"}
-          settings={play.settings}
-          startedAt={play.startedAt}
-          onAgain={() => begin(play.settings)}
-          onSettings={() => setPhase("settings")}
+          order={saved ? entryCountries(saved) : play.order}
+          recorded={saved ? saved.recorded : play.recorded}
+          endReason={saved ? saved.endReason : endReason}
+          free={(saved ? saved.settings : play.settings).order === "free"}
+          settings={saved ? saved.settings : play.settings}
+          startedAt={saved ? saved.startedAt : play.startedAt}
+          finishedAt={saved ? saved.finishedAt : liveFinishedAt}
+          againLabel={saved ? "Replay" : "Try again"}
+          backLabel={resultsOrigin === "history" ? "History" : "Settings"}
+          playedLabel={
+            described
+              ? `${described.whenLabel} · ${described.durationLabel}`
+              : null
+          }
+          onAgain={() => replay(saved ? saved.settings : play.settings)}
+          onSettings={() =>
+            setPhase(resultsOrigin === "history" ? "history" : "settings")
+          }
         />
       ) : null}
     </div>

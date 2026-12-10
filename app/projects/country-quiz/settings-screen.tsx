@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CONTINENTS, type Continent } from "./countries";
+import { HistoryList } from "./history-list";
+import type { QuizHistoryEntry } from "./history";
 import {
   TIME_CHOICES,
   type QuizSettings,
@@ -14,6 +16,8 @@ import {
   type RoundOrder,
   type WrongMode,
 } from "./settings";
+
+const HISTORY_PREVIEW = 3;
 
 const choiceClass =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-medium touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.98]";
@@ -55,14 +59,22 @@ export function SettingsScreen({
   settings,
   poolCount,
   fromShare = false,
+  history,
   onChange,
   onStart,
+  onOpenHistory,
+  onOpenEntry,
+  onReplayEntry,
 }: {
   settings: QuizSettings;
   poolCount: number;
   fromShare?: boolean;
+  history: readonly QuizHistoryEntry[];
   onChange: (settings: QuizSettings) => void;
   onStart: () => void;
+  onOpenHistory: () => void;
+  onOpenEntry: (entry: QuizHistoryEntry) => void;
+  onReplayEntry: (entry: QuizHistoryEntry) => void;
 }) {
   const [clueHint, setClueHint] = useState(false);
   const free = settings.order === "free";
@@ -111,6 +123,28 @@ export function SettingsScreen({
             ? "Opened from a shared link, with the same settings. They stay on this device."
             : "Settings stay on this device."}
         </p>
+
+        {history.length > 0 ? (
+          <section className="mt-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">History</h2>
+              <button
+                type="button"
+                className="min-h-11 px-3 text-sm font-medium text-primary touch-manipulation"
+                onClick={onOpenHistory}
+              >
+                {history.length > HISTORY_PREVIEW
+                  ? `See all (${history.length})`
+                  : "See all"}
+              </button>
+            </div>
+            <HistoryList
+              entries={history.slice(0, HISTORY_PREVIEW)}
+              onOpen={onOpenEntry}
+              onReplay={onReplayEntry}
+            />
+          </section>
+        ) : null}
 
         <section className="mt-6">
           <h2 className="text-base font-semibold">Round</h2>
