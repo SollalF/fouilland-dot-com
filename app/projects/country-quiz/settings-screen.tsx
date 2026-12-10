@@ -23,22 +23,26 @@ function Choice({
   onClick,
   children,
   className,
+  disabled = false,
 }: {
   pressed: boolean;
   onClick: () => void;
   children: ReactNode;
   className?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
         choiceClass,
         pressed
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-background text-foreground",
+        disabled && "opacity-50",
         className,
       )}
     >
@@ -259,13 +263,37 @@ export function SettingsScreen({
             <p className="text-sm text-foreground/75">
               {free
                 ? "The round ends when every country has been named."
-                : "The quiz ends when every country has been played."}
+                : settings.learning
+                  ? "The quiz ends when you have named every country."
+                  : "The quiz ends when every country has been played."}
             </p>
           )}
         </section>
 
         {free ? null : (
           <>
+            <section className="mt-6">
+              <div className="flex min-h-12 items-center justify-between gap-3">
+                <Label
+                  htmlFor="quiz-learning"
+                  className="text-base font-semibold"
+                >
+                  Learning
+                </Label>
+                <Switch
+                  id="quiz-learning"
+                  checked={settings.learning}
+                  onCheckedChange={(learning) =>
+                    onChange({ ...settings, learning })
+                  }
+                  aria-label="Learning mode"
+                />
+              </div>
+              <p className="text-sm text-foreground/75">
+                Missed and skipped countries come back until you name them.
+              </p>
+            </section>
+
             <section className="mt-6">
               <h2 className="text-base font-semibold">Show the answer</h2>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -277,7 +305,10 @@ export function SettingsScreen({
                 ).map(([value, label]) => (
                   <Choice
                     key={value}
-                    pressed={settings.reveal === value}
+                    pressed={
+                      (settings.learning ? "wrong" : settings.reveal) === value
+                    }
+                    disabled={settings.learning}
                     onClick={() =>
                       onChange({
                         ...settings,
@@ -289,6 +320,12 @@ export function SettingsScreen({
                   </Choice>
                 ))}
               </div>
+              {settings.learning ? (
+                <p className="mt-2 text-sm text-foreground/75">
+                  The answer is shown after a miss or skip, then that country
+                  comes back.
+                </p>
+              ) : null}
             </section>
 
             <section className="mt-6">

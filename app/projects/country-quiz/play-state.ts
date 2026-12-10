@@ -81,11 +81,30 @@ export const EMPTY_PLAY: PlayState = {
     onWrong: "retry",
     maxAttempts: 3,
     order: "prompted",
+    learning: false,
   },
   endsAt: null,
   startedAt: null,
   focusIso: null,
 };
+
+function answerIsShown(settings: QuizSettings) {
+  return settings.learning || settings.reveal === "wrong";
+}
+
+export function everyCountryMastered(state: PlayState) {
+  const mastered = new Set(
+    state.recorded
+      .filter((answer) => answer.outcome === "correct")
+      .map((answer) => answer.iso2),
+  );
+  const pool = new Set<string>();
+  for (const country of state.order) {
+    pool.add(country.iso2);
+    if (!mastered.has(country.iso2)) return false;
+  }
+  return pool.size > 0;
+}
 
 function step(state: PlayState, outcome: Outcome | null): PlayState {
   const country = state.order[state.index];
@@ -162,7 +181,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
         ...state.recorded,
         { iso2: country.iso2, outcome: "wrong" as const },
       ];
-      if (state.settings.reveal === "wrong") {
+      if (answerIsShown(state.settings)) {
         return {
           ...state,
           locked: true,
@@ -185,7 +204,11 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
     }
     case "reveal-next": {
       if (state.feedback.kind !== "reveal") return state;
-      return step(state, null);
+      const next = step(state, null);
+      if (!state.settings.learning) return next;
+      const missed = state.order[state.index];
+      if (!missed) return next;
+      return { ...next, order: [...state.order, missed] };
     }
     case "name": {
       if (state.settings.order !== "free" || state.locked) return state;
@@ -213,7 +236,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
     }
     case "skip": {
       if (state.locked) return state;
-      if (state.settings.reveal === "wrong") {
+      if (answerIsShown(state.settings)) {
         return {
           ...state,
           locked: true,

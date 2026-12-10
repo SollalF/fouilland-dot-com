@@ -92,13 +92,18 @@ export function shareText(
 
   // Mode line
   const modeParts: string[] = [];
+  const learning = Boolean(settings?.learning) && !free;
   if (free) {
     modeParts.push("free mode");
+  } else if (learning) {
+    modeParts.push("learning mode");
   } else {
     modeParts.push("prompted mode");
   }
   if (settings) {
-    if (settings.reveal === "wrong") modeParts.push("reveal on miss");
+    if (settings.reveal === "wrong" && !learning) {
+      modeParts.push("reveal on miss");
+    }
     if (settings.onWrong === "advance") modeParts.push("advance on miss");
   }
   lines.push(`Mode: ${modeParts.join(", ")}`);
@@ -169,7 +174,13 @@ export function ResultsScreen({
   const outcomeByIso = new Map(
     recorded.map((answer) => [answer.iso2, answer.outcome]),
   );
-  const rows = order
+  const seen = new Set<string>();
+  const uniqueOrder = order.filter((country) => {
+    if (seen.has(country.iso2)) return false;
+    seen.add(country.iso2);
+    return true;
+  });
+  const rows = uniqueOrder
     .map((country) => {
       const known = countryByIso(country.iso2) ?? country;
       const outcome = outcomeByIso.get(country.iso2);
@@ -217,7 +228,7 @@ export function ResultsScreen({
     rows: rows.filter((row) => row.country.continents.includes(continent)),
   })).filter((group) => group.rows.length > 0);
 
-  const total = order.length;
+  const total = uniqueOrder.length;
   const percent = total === 0 ? 0 : Math.round((counts.right / total) * 100);
   const streak = free ? null : answerStreak(recorded);
   const text = shareText(

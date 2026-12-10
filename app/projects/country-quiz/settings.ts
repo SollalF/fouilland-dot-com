@@ -16,6 +16,7 @@ export type QuizSettings = {
   onWrong: WrongMode;
   maxAttempts: number;
   order: RoundOrder;
+  learning: boolean;
 };
 
 export const DEFAULT_SETTINGS: QuizSettings = {
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: QuizSettings = {
   onWrong: "retry",
   maxAttempts: 3,
   order: "prompted",
+  learning: false,
 };
 
 const STORAGE_KEY = "country-quiz-settings";
@@ -57,6 +59,7 @@ const QUIZ_QUERY_KEYS = [
   "wrong",
   "attempts",
   "order",
+  "learn",
 ] as const;
 
 function continentFromToken(token: string): Continent | null {
@@ -104,6 +107,7 @@ export function quizShareUrl(settings: QuizSettings): string {
     `wrong=${safe.onWrong}`,
     `attempts=${safe.maxAttempts}`,
     `order=${safe.order}`,
+    `learn=${safe.learning ? "1" : "0"}`,
   ].join("&");
   return `${QUIZ_PAGE_URL}?${query}`;
 }
@@ -149,6 +153,9 @@ export function settingsFromSearch(search: string): QuizSettings | null {
 
   const order = params.get("order");
   if (order === "free" || order === "prompted") partial.order = order;
+
+  const learning = boolParam(params.get("learn"));
+  if (learning !== undefined) partial.learning = learning;
 
   return sanitizeSettings(partial);
 }
@@ -196,6 +203,7 @@ export function sanitizeSettings(value: unknown): QuizSettings {
     onWrong: parsed.onWrong === "advance" ? "advance" : "retry",
     maxAttempts,
     order,
+    learning: parsed.learning === true,
   };
 }
 

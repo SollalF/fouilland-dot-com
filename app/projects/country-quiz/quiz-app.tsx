@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { countriesForContinents } from "./countries";
 import { PlayScreen } from "./play-screen";
-import { EMPTY_PLAY, playReducer, type EndReason } from "./play-state";
+import {
+  EMPTY_PLAY,
+  everyCountryMastered,
+  playReducer,
+  type EndReason,
+  type PlayState,
+} from "./play-state";
 import { ResultsScreen } from "./results-screen";
 import {
   attemptsFor,
@@ -20,6 +26,13 @@ import { SettingsScreen } from "./settings-screen";
 import { useAvailableHeight } from "./use-available-height";
 
 type Phase = "settings" | "play" | "results";
+
+function roundFinished(state: PlayState) {
+  if (state.settings.learning && state.settings.order !== "free") {
+    return everyCountryMastered(state);
+  }
+  return state.recorded.length >= state.order.length;
+}
 
 function shuffle<T>(items: readonly T[]): T[] {
   const next = [...items];
@@ -72,9 +85,7 @@ export function QuizApp() {
       const time = Date.now();
       if (time >= endsAt) {
         const current = playRef.current;
-        setEndReason(
-          current.recorded.length >= current.order.length ? "complete" : "time",
-        );
+        setEndReason(roundFinished(current) ? "complete" : "time");
         setPhase("results");
         return;
       }
