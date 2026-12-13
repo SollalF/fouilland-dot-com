@@ -324,7 +324,8 @@ export function SettingsScreen({
                 />
               </div>
               <p className="text-sm text-foreground/75">
-                Missed and skipped countries come back until you name them.
+                Missed countries come back until you name them. A skip counts as
+                a miss.
               </p>
             </section>
 
@@ -356,8 +357,8 @@ export function SettingsScreen({
               </div>
               {settings.learning ? (
                 <p className="mt-2 text-sm text-foreground/75">
-                  The answer is shown after a miss or skip, then that country
-                  comes back.
+                  The answer is shown after a miss, then that country comes
+                  back.
                 </p>
               ) : null}
             </section>

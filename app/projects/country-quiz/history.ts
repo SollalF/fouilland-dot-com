@@ -10,7 +10,7 @@ import { sanitizeSettings, type QuizSettings } from "./settings";
 const STORAGE_KEY = "country-quiz-history";
 const MAX_ENTRIES = 50;
 
-export type SliceKey = "right" | "hinted" | "wrong" | "skipped" | "remaining";
+export type SliceKey = "right" | "hinted" | "wrong" | "remaining";
 
 export type QuizHistoryEntry = {
   id: string;
@@ -51,12 +51,27 @@ export function formatWhen(timestamp: number, now = Date.now()): string {
   return `${day}, ${time}`;
 }
 
-function bucketFor(outcome: Outcome | undefined, hintDepth: number): SliceKey {
-  if (outcome === "correct" && hintDepth > 0) return "hinted";
-  if (outcome === "correct") return "right";
-  if (outcome === "skipped") return "skipped";
+function bucketFor(
+  outcome: Outcome | undefined,
+  hintDepth: number,
+  misses: number,
+  takes: number,
+): SliceKey {
+  const firstTry =
+    outcome === "correct" && hintDepth === 0 && misses === 0 && takes === 1;
+  if (firstTry) return "right";
+  if (outcome === "correct") return "hinted";
   if (outcome === "wrong") return "wrong";
   return "remaining";
+}
+
+export function badGuessCount(
+  recorded: readonly { misses?: number }[],
+): number | null {
+  if (recorded.some((answer) => typeof answer.misses !== "number")) return null;
+  let total = 0;
+  for (const answer of recorded) total += answer.misses ?? 0;
+  return total;
 }
 
 export function tallyRound(
@@ -65,12 +80,19 @@ export function tallyRound(
 ) {
   const lastByIso = new Map<string, RecordedAnswer>();
   const depthByIso = new Map<string, number>();
+  const missesByIso = new Map<string, number>();
+  const takesByIso = new Map<string, number>();
   for (const answer of recorded) {
     lastByIso.set(answer.iso2, answer);
     depthByIso.set(
       answer.iso2,
       Math.max(depthByIso.get(answer.iso2) ?? 0, answer.hints),
     );
+    missesByIso.set(
+      answer.iso2,
+      (missesByIso.get(answer.iso2) ?? 0) + (answer.misses ?? 0),
+    );
+    takesByIso.set(answer.iso2, (takesByIso.get(answer.iso2) ?? 0) + 1);
   }
 
   const seen = new Set<string>();
@@ -85,18 +107,23 @@ export function tallyRound(
     right: 0,
     hinted: 0,
     wrong: 0,
-    skipped: 0,
     remaining: 0,
   };
   const bucketByIso = new Map<
     string,
-    { bucket: SliceKey; hintDepth: number }
+    { bucket: SliceKey; hintDepth: number; misses: number }
   >();
   for (const iso2 of uniqueIso) {
     const hintDepth = depthByIso.get(iso2) ?? 0;
-    const bucket = bucketFor(lastByIso.get(iso2)?.outcome, hintDepth);
+    const misses = missesByIso.get(iso2) ?? 0;
+    const bucket = bucketFor(
+      lastByIso.get(iso2)?.outcome,
+      hintDepth,
+      misses,
+      takesByIso.get(iso2) ?? 0,
+    );
     counts[bucket] += 1;
-    bucketByIso.set(iso2, { bucket, hintDepth });
+    bucketByIso.set(iso2, { bucket, hintDepth, misses });
   }
 
   const solved = counts.right + counts.hinted;
@@ -187,6 +214,7 @@ export function createHistoryEntry(input: {
       iso2: answer.iso2,
       outcome: answer.outcome,
       hints: Math.min(3, Math.max(0, Math.round(answer.hints))),
+      misses: Math.min(999, Math.max(0, Math.round(answer.misses ?? 0))),
     })),
   };
 }
@@ -195,7 +223,7 @@ function isEndReason(value: unknown): value is EndReason {
   return value === "complete" || value === "time" || value === "ended";
 }
 
-function isOutcome(value: unknown): value is Outcome {
+function isStoredOutcome(value: unknown): value is Outcome | "skipped" {
   return value === "correct" || value === "wrong" || value === "skipped";
 }
 
@@ -204,13 +232,24 @@ function parseRecorded(value: unknown): RecordedAnswer[] | null {
   const recorded: RecordedAnswer[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object") return null;
-    const row = item as Partial<RecordedAnswer>;
-    if (typeof row.iso2 !== "string" || !isOutcome(row.outcome)) return null;
-    recorded.push({
+    const row = item as {
+      iso2?: unknown;
+      outcome?: unknown;
+      hints?: unknown;
+      misses?: unknown;
+    };
+    if (typeof row.iso2 !== "string" || !isStoredOutcome(row.outcome)) {
+      return null;
+    }
+    const answer: RecordedAnswer = {
       iso2: row.iso2,
-      outcome: row.outcome,
+      outcome: row.outcome === "skipped" ? "wrong" : row.outcome,
       hints: Math.min(3, Math.max(0, Math.round(Number(row.hints) || 0))),
-    });
+    };
+    if (typeof row.misses === "number" && Number.isFinite(row.misses)) {
+      answer.misses = Math.min(999, Math.max(0, Math.round(row.misses)));
+    }
+    recorded.push(answer);
   }
   return recorded;
 }

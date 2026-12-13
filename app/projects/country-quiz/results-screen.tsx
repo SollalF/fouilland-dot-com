@@ -29,7 +29,12 @@ import {
   type Country,
 } from "./countries";
 import { FlagImage } from "./flags";
-import { formatDuration, tallyRound, type SliceKey } from "./history";
+import {
+  badGuessCount,
+  formatDuration,
+  tallyRound,
+  type SliceKey,
+} from "./history";
 import { hintDepthLabel, hintUsageLine } from "./hint";
 import {
   answerStreak,
@@ -39,11 +44,12 @@ import {
 import { quizShareUrl, QUIZ_PAGE_URL, type QuizSettings } from "./settings";
 import { useShareAction } from "./use-share-action";
 
+const SLICE_ORDER = ["right", "hinted", "wrong", "remaining"] as const;
+
 const SLICE_COLOR: Record<SliceKey, string> = {
   right: "var(--success)",
   hinted: "oklch(from var(--primary) l c calc(h + 70))",
   wrong: "var(--destructive)",
-  skipped: "var(--muted-foreground)",
   remaining: "color-mix(in oklch, var(--foreground) 18%, var(--background))",
 };
 
@@ -58,11 +64,15 @@ function headline(reason: EndReason) {
 }
 
 function sliceLabel(key: SliceKey, free: boolean) {
-  if (key === "right") return free ? "Named" : "Right";
-  if (key === "hinted") return "With a hint";
+  if (key === "right") return free ? "Named" : "First try";
+  if (key === "hinted") return "Hint or extra try";
   if (key === "wrong") return "Wrong";
-  if (key === "skipped") return "Skipped";
   return free ? "Not named" : "Not reached";
+}
+
+function badGuessSummary(count: number): string {
+  if (count === 0) return "No bad guesses";
+  return `${count} ${count === 1 ? "bad guess" : "bad guesses"}`;
 }
 
 const GRID_WIDTH = 8;
@@ -71,14 +81,14 @@ const SQUARE = {
   correct: "🟩",
   hinted: "🟨",
   wrong: "🟥",
-  skipped: "⬜",
 } as const;
 
 type SquareKey = keyof typeof SQUARE;
 
 function squareKey(answer: RecordedAnswer): SquareKey {
-  if (answer.outcome === "correct" && answer.hints > 0) return "hinted";
-  return answer.outcome;
+  if (answer.outcome !== "correct") return "wrong";
+  if (answer.hints > 0 || (answer.misses ?? 0) > 0) return "hinted";
+  return "correct";
 }
 
 export function shareText(
@@ -121,6 +131,8 @@ export function shareText(
   if (!free) {
     const usage = hintUsageLine(recorded);
     lines.push(usage ? `Hints: ${usage}` : "Hints: 0");
+    const guesses = badGuessCount(recorded);
+    if (guesses !== null) lines.push(`Bad guesses: ${guesses}`);
   }
 
   // Regions line
@@ -147,10 +159,9 @@ export function shareText(
     const used = new Set(recorded.map((answer) => squareKey(answer)));
     const key = (
       [
-        ["correct", free ? "named" : "right"],
-        ["hinted", "with a hint"],
+        ["correct", free ? "named" : "first try"],
+        ["hinted", "hint or extra try"],
         ["wrong", "wrong"],
-        ["skipped", "skipped"],
       ] as const
     )
       .filter(([outcome]) => used.has(outcome))
@@ -204,26 +215,30 @@ export function ResultsScreen({
         countryByIso(iso2) ?? order.find((item) => item.iso2 === iso2);
       const detail = tally.bucketByIso.get(iso2);
       if (!country || !detail) return [];
-      return [{ country, bucket: detail.bucket, hintDepth: detail.hintDepth }];
+      return [
+        {
+          country,
+          bucket: detail.bucket,
+          hintDepth: detail.hintDepth,
+          misses: detail.misses,
+        },
+      ];
     })
     .sort((a, b) => byName(a.country, b.country));
 
   const counts = tally.counts;
 
-  const slices = (["right", "hinted", "wrong", "skipped", "remaining"] as const)
-    .filter((key) => counts[key] > 0)
-    .map((key) => ({
-      key,
-      label: sliceLabel(key, free),
-      value: counts[key],
-      fill: SLICE_COLOR[key],
-    }));
+  const slices = SLICE_ORDER.filter((key) => counts[key] > 0).map((key) => ({
+    key,
+    label: sliceLabel(key, free),
+    value: counts[key],
+    fill: SLICE_COLOR[key],
+  }));
 
   const chartConfig = {
     right: { label: sliceLabel("right", free), color: SLICE_COLOR.right },
-    hinted: { label: "With a hint", color: SLICE_COLOR.hinted },
-    wrong: { label: "Wrong", color: SLICE_COLOR.wrong },
-    skipped: { label: "Skipped", color: SLICE_COLOR.skipped },
+    hinted: { label: sliceLabel("hinted", free), color: SLICE_COLOR.hinted },
+    wrong: { label: sliceLabel("wrong", free), color: SLICE_COLOR.wrong },
     remaining: {
       label: sliceLabel("remaining", free),
       color: SLICE_COLOR.remaining,
@@ -239,6 +254,7 @@ export function ResultsScreen({
   const solved = tally.solved;
   const percent = tally.percent;
   const hintLine = free ? "" : hintUsageLine(recorded);
+  const guesses = free ? null : badGuessCount(recorded);
   const streak = free ? null : answerStreak(recorded);
   const text = shareText(
     recorded,
@@ -275,6 +291,16 @@ export function ResultsScreen({
           <p className="mt-1 flex items-start gap-1.5 text-sm text-foreground/75">
             <Lightbulb className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             <span>{hintLine || "No hints"}</span>
+          </p>
+        )}
+        {guesses === null ? null : (
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-foreground/75">
+            <span
+              className="size-3.5 shrink-0 rounded-sm"
+              style={{ background: SLICE_COLOR.hinted }}
+              aria-hidden
+            />
+            <span>{badGuessSummary(guesses)}</span>
           </p>
         )}
 
@@ -421,13 +447,17 @@ function ContinentSection({
   free,
 }: {
   continent: Continent;
-  rows: { country: Country; bucket: SliceKey; hintDepth: number }[];
+  rows: {
+    country: Country;
+    bucket: SliceKey;
+    hintDepth: number;
+    misses: number;
+  }[];
   free: boolean;
 }) {
-  const summary = (
-    ["right", "hinted", "wrong", "skipped", "remaining"] as const
+  const summary = SLICE_ORDER.filter((key) =>
+    rows.some((row) => row.bucket === key),
   )
-    .filter((key) => rows.some((row) => row.bucket === key))
     .map(
       (key) =>
         `${rows.filter((row) => row.bucket === key).length} ${sliceLabel(key, free).toLowerCase()}`,
@@ -445,17 +475,21 @@ function ContinentSection({
       </CollapsibleTrigger>
       <CollapsibleContent className="pb-3">
         <div className="flex flex-col gap-4">
-          {(["right", "hinted", "wrong", "skipped", "remaining"] as const).map(
-            (key) => {
-              const items = rows.filter((row) => row.bucket === key);
-              if (items.length === 0) return null;
-              return (
-                <section key={key}>
-                  <h3 className="text-sm font-semibold">
-                    {sliceLabel(key, free)} ({items.length})
-                  </h3>
-                  <ul className="mt-1 flex flex-col gap-1">
-                    {items.map(({ country, hintDepth }) => (
+          {SLICE_ORDER.map((key) => {
+            const items = rows.filter((row) => row.bucket === key);
+            if (items.length === 0) return null;
+            return (
+              <section key={key}>
+                <h3 className="text-sm font-semibold">
+                  {sliceLabel(key, free)} ({items.length})
+                </h3>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {items.map(({ country, hintDepth, misses }) => {
+                    const notes = [
+                      hintDepth > 0 ? hintDepthLabel(hintDepth) : "",
+                      misses > 0 ? badGuessSummary(misses) : "",
+                    ].filter(Boolean);
+                    return (
                       <li
                         key={country.iso2}
                         className="flex items-center gap-3 py-1.5"
@@ -469,18 +503,18 @@ function ContinentSection({
                         <span className="min-w-0 flex-1 text-base">
                           {country.name}
                         </span>
-                        {hintDepth > 0 ? (
-                          <span className="shrink-0 text-sm text-foreground/75">
-                            {hintDepthLabel(hintDepth)}
+                        {notes.length > 0 ? (
+                          <span className="shrink-0 text-right text-sm text-foreground/75">
+                            {notes.join(" · ")}
                           </span>
                         ) : null}
                       </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            },
-          )}
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       </CollapsibleContent>
     </Collapsible>

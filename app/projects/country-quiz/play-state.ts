@@ -1,7 +1,7 @@
 import type { Country } from "./countries";
 import { attemptsFor, type QuizSettings } from "./settings";
 
-export type Outcome = "correct" | "wrong" | "skipped";
+export type Outcome = "correct" | "wrong";
 export type EndReason = "complete" | "time" | "ended";
 
 export type Feedback =
@@ -20,6 +20,11 @@ export type RecordedAnswer = {
   outcome: Outcome;
   /** 0-3. 1 is the letter count, 2 adds the first letter, 3 adds the last. */
   hints: number;
+  /**
+   * Wrong submissions before this outcome. Missing on rounds saved
+   * before bad guesses were tracked.
+   */
+  misses?: number;
 };
 
 export type PlayState = {
@@ -112,12 +117,26 @@ export function everyCountryMastered(state: PlayState) {
   return pool.size > 0;
 }
 
-function withOutcome(state: PlayState, outcome: Outcome): RecordedAnswer[] {
+function missesOnRecord(state: PlayState, countCurrent: boolean): number {
+  const spent = attemptsFor(state.settings) - state.attemptsLeft;
+  return Math.max(0, spent) + (countCurrent ? 1 : 0);
+}
+
+function withOutcome(
+  state: PlayState,
+  outcome: Outcome,
+  countCurrent = false,
+): RecordedAnswer[] {
   const country = state.order[state.index];
   if (!country) return state.recorded;
   return [
     ...state.recorded,
-    { iso2: country.iso2, outcome, hints: state.hintLevel },
+    {
+      iso2: country.iso2,
+      outcome,
+      hints: state.hintLevel,
+      misses: missesOnRecord(state, countCurrent),
+    },
   ];
 }
 
@@ -185,7 +204,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
           feedback: { kind: "miss", left },
         };
       }
-      const recorded = withOutcome(state, "wrong");
+      const recorded = withOutcome(state, "wrong", true);
       if (answerIsShown(state.settings)) {
         return {
           ...state,
@@ -233,7 +252,7 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
         focusIso: match.iso2,
         recorded: [
           ...state.recorded,
-          { iso2: match.iso2, outcome: "correct", hints: 0 },
+          { iso2: match.iso2, outcome: "correct", hints: 0, misses: 0 },
         ],
         feedback: { kind: "named", name: match.name },
       };
@@ -249,11 +268,11 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
           ...state,
           locked: true,
           attemptsLeft: 0,
-          recorded: withOutcome(state, "skipped"),
+          recorded: withOutcome(state, "wrong"),
           feedback: { kind: "reveal" },
         };
       }
-      return step(state, "skipped");
+      return step(state, "wrong");
     }
     case "hint": {
       if (state.locked || state.settings.order === "free") return state;
