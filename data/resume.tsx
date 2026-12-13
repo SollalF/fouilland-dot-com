@@ -268,7 +268,7 @@ export const DATA = {
   work: [
     {
       company: "Intact",
-      href: "https://intact.io",
+      href: "https://www.intactfc.com",
       badges: [],
       location: "Hong Kong SAR",
       title: "AI Developer",
@@ -280,7 +280,7 @@ export const DATA = {
     },
     {
       company: "Solomon Learning Group",
-      href: "https://solomonlearning.com",
+      href: "https://goodclass.ai",
       badges: [],
       location: "Hong Kong SAR",
       title: "Fullstack AI Developer",
