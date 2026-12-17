@@ -83,11 +83,5 @@
     "tailwindcss": "^4",
     "typescript": "5.9.3",
     "xlsx": "^0.18.5"
-  },
-  "lint-staged": {
-    "*.{js,jsx,ts,tsx,css,md,json}": [
-      "prettier --write",
-      "eslint --fix"
-    ]
   }
 }

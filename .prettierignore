@@ -1,3 +1,6 @@
 # Ignore artifacts:
 build
 coverage
+
+# Generated Unity player. Prettier and ESLint must not rewrite it.
+public/projects/zomies

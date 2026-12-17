@@ -3,6 +3,7 @@ import { projectDetails as boidsBattleground } from "./boids-battleground/projec
 import { projectDetails as aiNewsletter } from "./ai-newsletter/project-details";
 import { projectDetails as crtSubpixel } from "./crt-subpixel/project-details";
 import { projectDetails as culturalAtlas } from "./cultural-atlas/project-details";
+import { projectDetails as zomies } from "./zomies/project-details";
 import { Project } from "./types";
 
 // Centralized projects list - import all project details here
@@ -12,4 +13,5 @@ export const projects: Project[] = [
   aiNewsletter,
   crtSubpixel,
   culturalAtlas,
+  zomies,
 ];

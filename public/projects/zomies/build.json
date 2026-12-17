@@ -1,0 +1,8 @@
+{
+  "loaderUrl": "/projects/zomies/Build/WebGL.loader.js",
+  "dataUrl": "/projects/zomies/Build/WebGL.data.unityweb",
+  "frameworkUrl": "/projects/zomies/Build/WebGL.framework.js.unityweb",
+  "codeUrl": "/projects/zomies/Build/WebGL.wasm.unityweb",
+  "productName": "Zomies",
+  "productVersion": "0.1.0"
+}
