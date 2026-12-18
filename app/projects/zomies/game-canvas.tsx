@@ -50,9 +50,17 @@ export function GameCanvas() {
     const frame = frameRef.current;
     if (!frame) return;
 
+    let refit = 0;
+
     const fit = () => {
       const active = fullscreenElement() === frame;
+      const canvas = canvasRef.current;
       setFullscreen(active);
+      if (canvas) {
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
+      }
+
       if (active) {
         frame.style.width = "100%";
         frame.style.height = "100%";
@@ -61,20 +69,31 @@ export function GameCanvas() {
 
       frame.style.width = "";
       const top = frame.getBoundingClientRect().top;
-      const viewport = window.visualViewport?.height ?? window.innerHeight;
+      const seen = window.visualViewport?.height;
+      const inner = window.innerHeight;
+      const viewport = seen && inner ? Math.min(seen, inner) : (seen ?? inner);
       frame.style.height = `${Math.max(240, Math.round(viewport - top))}px`;
     };
 
+    const fitSoon = () => {
+      fit();
+      window.clearTimeout(refit);
+      refit = window.setTimeout(fit, 250);
+    };
+
     fit();
-    window.addEventListener("resize", fit);
-    window.visualViewport?.addEventListener("resize", fit);
-    document.addEventListener("fullscreenchange", fit);
-    document.addEventListener("webkitfullscreenchange", fit);
+    window.addEventListener("resize", fitSoon);
+    window.addEventListener("orientationchange", fitSoon);
+    window.visualViewport?.addEventListener("resize", fitSoon);
+    document.addEventListener("fullscreenchange", fitSoon);
+    document.addEventListener("webkitfullscreenchange", fitSoon);
     return () => {
-      window.removeEventListener("resize", fit);
-      window.visualViewport?.removeEventListener("resize", fit);
-      document.removeEventListener("fullscreenchange", fit);
-      document.removeEventListener("webkitfullscreenchange", fit);
+      window.clearTimeout(refit);
+      window.removeEventListener("resize", fitSoon);
+      window.removeEventListener("orientationchange", fitSoon);
+      window.visualViewport?.removeEventListener("resize", fitSoon);
+      document.removeEventListener("fullscreenchange", fitSoon);
+      document.removeEventListener("webkitfullscreenchange", fitSoon);
     };
   }, []);
 
@@ -151,7 +170,7 @@ export function GameCanvas() {
   }, []);
 
   return (
-    <div ref={frameRef} className="relative w-full bg-black">
+    <div ref={frameRef} className="relative w-full overflow-hidden bg-black">
       <canvas
         ref={canvasRef}
         id="zomies-canvas"
