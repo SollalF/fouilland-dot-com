@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CONTINENTS, type Continent } from "./countries";
 import { HistoryList } from "./history-list";
+import { InstallPrompt } from "./install-prompt";
 import type { QuizHistoryEntry } from "./history";
 import {
   TIME_CHOICES,
@@ -123,6 +124,7 @@ export function SettingsScreen({
             ? "Opened from a shared link, with the same settings. They stay on this device."
             : "Settings stay on this device."}
         </p>
+        <InstallPrompt />
 
         {history.length > 0 ? (
           <section className="mt-6">

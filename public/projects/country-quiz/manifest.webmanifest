@@ -1,0 +1,38 @@
+{
+  "id": "/projects/country-quiz",
+  "name": "Country Quiz",
+  "short_name": "Country Quiz",
+  "description": "Name countries from the map, the flag, or both. Playable offline.",
+  "start_url": "/projects/country-quiz",
+  "scope": "/projects/country-quiz",
+  "display": "standalone",
+  "background_color": "#0F0F0F",
+  "theme_color": "#0F0F0F",
+  "categories": ["games", "education"],
+  "icons": [
+    {
+      "src": "/projects/country-quiz/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/projects/country-quiz/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/projects/country-quiz/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/projects/country-quiz/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

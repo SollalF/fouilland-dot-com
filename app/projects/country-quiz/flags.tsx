@@ -4,8 +4,8 @@ import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-export function flagUrl(iso2: string, width: 80 | 320 | 640) {
-  return `https://flagcdn.com/w${width}/${iso2.toLowerCase()}.png`;
+export function flagUrl(iso2: string, _width?: 80 | 320 | 640) {
+  return `/projects/country-quiz/flags/${iso2.toLowerCase()}.png`;
 }
 
 export function FlagImage({

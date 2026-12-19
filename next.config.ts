@@ -6,14 +6,22 @@ const nextConfig: NextConfig = {
     // lucide-react / recharts are optimized by default; add CoreUI barrel packages
     optimizePackageImports: ["@coreui/icons", "@coreui/icons-react"],
   },
-  images: {
-    remotePatterns: [
+  async headers() {
+    return [
       {
-        protocol: "https",
-        hostname: "flagcdn.com",
-        pathname: "/**",
+        source: "/country-quiz-sw.js",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/javascript; charset=utf-8",
+          },
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
       },
-    ],
+    ];
   },
 };
 
