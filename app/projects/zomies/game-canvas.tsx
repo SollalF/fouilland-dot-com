@@ -20,7 +20,16 @@ declare global {
   interface Window {
     createUnityInstance?: (
       canvas: HTMLCanvasElement,
-      config: Record<string, string>,
+      config: {
+        dataUrl: string;
+        frameworkUrl: string;
+        codeUrl: string;
+        streamingAssetsUrl: string;
+        companyName: string;
+        productName: string;
+        productVersion: string;
+        autoSyncPersistentDataPath: boolean;
+      },
       onProgress?: (progress: number) => void,
     ) => Promise<UnityInstance>;
   }
@@ -152,6 +161,7 @@ export function GameCanvas() {
         companyName: "Zomies",
         productName: info.productName,
         productVersion: info.productVersion,
+        autoSyncPersistentDataPath: true,
       });
     }
 
