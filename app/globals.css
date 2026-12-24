@@ -611,3 +611,16 @@
     cursor: auto;
   }
 }
+
+html.zomies-immersive,
+html.zomies-immersive body {
+  overflow: hidden;
+  height: 100%;
+}
+
+html.zomies-immersive [data-slot="sidebar"],
+html.zomies-immersive [data-slot="sidebar-gap"],
+html.zomies-immersive [data-slot="sidebar-container"],
+html.zomies-immersive header {
+  display: none !important;
+}

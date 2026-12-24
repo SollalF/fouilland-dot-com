@@ -37,6 +37,7 @@ declare global {
 
 type FullscreenDocument = Document & {
   webkitFullscreenElement?: Element | null;
+  webkitFullscreenEnabled?: boolean;
   webkitExitFullscreen?: () => void;
 };
 
@@ -44,16 +45,48 @@ type FullscreenElement = HTMLElement & {
   webkitRequestFullscreen?: () => void;
 };
 
+const immersiveClass = "zomies-immersive";
+
 function fullscreenElement() {
   const doc = document as FullscreenDocument;
   return document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
 }
 
+function nativeFullscreenAvailable(frame: HTMLElement) {
+  const doc = document as FullscreenDocument;
+  const enabled = document.fullscreenEnabled || doc.webkitFullscreenEnabled;
+  const target = frame as FullscreenElement;
+  return Boolean(
+    enabled && (target.requestFullscreen || target.webkitRequestFullscreen),
+  );
+}
+
+async function enterNativeFullscreen(frame: FullscreenElement) {
+  if (frame.requestFullscreen) {
+    await frame.requestFullscreen({ navigationUI: "hide" });
+    return;
+  }
+
+  frame.webkitRequestFullscreen?.();
+}
+
+function leaveNativeFullscreen() {
+  const doc = document as FullscreenDocument;
+  if (document.exitFullscreen) {
+    void document.exitFullscreen();
+    return;
+  }
+
+  doc.webkitExitFullscreen?.();
+}
+
 export function GameCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const immersiveRef = useRef(false);
   const [message, setMessage] = useState("Loading the arena");
   const [fullscreen, setFullscreen] = useState(false);
+  const [immersive, setImmersive] = useState(false);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -62,7 +95,8 @@ export function GameCanvas() {
     let refit = 0;
 
     const fit = () => {
-      const active = fullscreenElement() === frame;
+      const native = fullscreenElement() === frame;
+      const active = native || immersiveRef.current;
       const canvas = canvasRef.current;
       setFullscreen(active);
       if (canvas) {
@@ -70,7 +104,23 @@ export function GameCanvas() {
         canvas.style.height = "100%";
       }
 
-      if (active) {
+      if (immersiveRef.current) {
+        const view = window.visualViewport;
+        frame.style.top = `${view?.offsetTop ?? 0}px`;
+        frame.style.left = `${view?.offsetLeft ?? 0}px`;
+        frame.style.right = "auto";
+        frame.style.bottom = "auto";
+        frame.style.width = `${view?.width ?? window.innerWidth}px`;
+        frame.style.height = `${view?.height ?? window.innerHeight}px`;
+        return;
+      }
+
+      frame.style.top = "";
+      frame.style.left = "";
+      frame.style.right = "";
+      frame.style.bottom = "";
+
+      if (native) {
         frame.style.width = "100%";
         frame.style.height = "100%";
         return;
@@ -90,49 +140,75 @@ export function GameCanvas() {
       refit = window.setTimeout(fit, 250);
     };
 
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !immersiveRef.current) return;
+      leaveImmersive();
+      fitSoon();
+    };
+
     fit();
     window.addEventListener("resize", fitSoon);
     window.addEventListener("orientationchange", fitSoon);
+    window.addEventListener("keydown", onKeyDown);
     window.visualViewport?.addEventListener("resize", fitSoon);
+    window.visualViewport?.addEventListener("scroll", fitSoon);
     document.addEventListener("fullscreenchange", fitSoon);
     document.addEventListener("webkitfullscreenchange", fitSoon);
     return () => {
       window.clearTimeout(refit);
       window.removeEventListener("resize", fitSoon);
       window.removeEventListener("orientationchange", fitSoon);
+      window.removeEventListener("keydown", onKeyDown);
       window.visualViewport?.removeEventListener("resize", fitSoon);
+      window.visualViewport?.removeEventListener("scroll", fitSoon);
       document.removeEventListener("fullscreenchange", fitSoon);
       document.removeEventListener("webkitfullscreenchange", fitSoon);
+      document.documentElement.classList.remove(immersiveClass);
     };
   }, []);
 
-  function toggleFullscreen() {
+  function enterImmersive() {
+    immersiveRef.current = true;
+    document.documentElement.classList.add(immersiveClass);
+    setImmersive(true);
+    setFullscreen(true);
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  function leaveImmersive() {
+    immersiveRef.current = false;
+    document.documentElement.classList.remove(immersiveClass);
+    setImmersive(false);
+    setFullscreen(false);
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  async function toggleFullscreen() {
     const frame = frameRef.current;
     if (!frame) return;
 
-    if (fullscreenElement() === frame) {
-      const doc = document as FullscreenDocument;
-      if (document.exitFullscreen) {
-        void document.exitFullscreen();
-      } else {
-        doc.webkitExitFullscreen?.();
-      }
+    if (immersiveRef.current) {
+      leaveImmersive();
       return;
     }
 
-    const target = frame as FullscreenElement;
-    try {
-      if (frame.requestFullscreen) {
-        void Promise.resolve(
-          frame.requestFullscreen({ navigationUI: "hide" }),
-        ).catch(() => setFullscreen(false));
-        return;
-      }
-
-      target.webkitRequestFullscreen?.();
-    } catch {
-      setFullscreen(false);
+    if (fullscreenElement() === frame) {
+      leaveNativeFullscreen();
+      return;
     }
+
+    if (nativeFullscreenAvailable(frame)) {
+      try {
+        await enterNativeFullscreen(frame as FullscreenElement);
+        if (fullscreenElement() === frame) return;
+        await new Promise((resolve) => window.setTimeout(resolve, 50));
+        if (fullscreenElement() === frame) return;
+      } catch {
+        // iPhone browsers expose no element fullscreen, and some refuse it.
+      }
+    }
+
+    enterImmersive();
   }
 
   useEffect(() => {
@@ -180,7 +256,14 @@ export function GameCanvas() {
   }, []);
 
   return (
-    <div ref={frameRef} className="relative w-full overflow-hidden bg-black">
+    <div
+      ref={frameRef}
+      className={
+        immersive
+          ? "fixed inset-0 z-[200] overflow-hidden bg-black"
+          : "relative w-full overflow-hidden bg-black"
+      }
+    >
       <canvas
         ref={canvasRef}
         id="zomies-canvas"
@@ -193,10 +276,12 @@ export function GameCanvas() {
       ) : null}
       <button
         type="button"
-        onClick={toggleFullscreen}
+        onClick={() => {
+          void toggleFullscreen();
+        }}
         aria-pressed={fullscreen}
         aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-        className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-md bg-black/70 text-white"
+        className="absolute top-3 right-3 z-10 flex size-11 touch-manipulation items-center justify-center rounded-md bg-black/70 text-white"
       >
         {fullscreen ? (
           <Minimize className="size-5" aria-hidden />
