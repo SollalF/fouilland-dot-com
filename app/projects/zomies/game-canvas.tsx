@@ -2,6 +2,7 @@
 
 import { Maximize, Minimize } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { InstallPrompt, isStandaloneDisplay } from "./install-prompt";
 
 type BuildInfo = {
   loaderUrl: string;
@@ -87,6 +88,7 @@ export function GameCanvas() {
   const [message, setMessage] = useState("Loading the arena");
   const [fullscreen, setFullscreen] = useState(false);
   const [immersive, setImmersive] = useState(false);
+  const [standalone, setStandalone] = useState(false);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -142,9 +144,15 @@ export function GameCanvas() {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !immersiveRef.current) return;
+      if (isStandaloneDisplay()) return;
       leaveImmersive();
       fitSoon();
     };
+
+    if (isStandaloneDisplay()) {
+      setStandalone(true);
+      enterImmersive();
+    }
 
     fit();
     window.addEventListener("resize", fitSoon);
@@ -188,6 +196,7 @@ export function GameCanvas() {
     if (!frame) return;
 
     if (immersiveRef.current) {
+      if (standalone) return;
       leaveImmersive();
       return;
     }
@@ -274,21 +283,24 @@ export function GameCanvas() {
           {message}
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => {
-          void toggleFullscreen();
-        }}
-        aria-pressed={fullscreen}
-        aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-        className="absolute top-3 right-3 z-10 flex size-11 touch-manipulation items-center justify-center rounded-md bg-black/70 text-white"
-      >
-        {fullscreen ? (
-          <Minimize className="size-5" aria-hidden />
-        ) : (
-          <Maximize className="size-5" aria-hidden />
-        )}
-      </button>
+      <InstallPrompt />
+      {standalone ? null : (
+        <button
+          type="button"
+          onClick={() => {
+            void toggleFullscreen();
+          }}
+          aria-pressed={fullscreen}
+          aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 flex size-11 touch-manipulation items-center justify-center rounded-md bg-black/70 text-white"
+        >
+          {fullscreen ? (
+            <Minimize className="size-5" aria-hidden />
+          ) : (
+            <Maximize className="size-5" aria-hidden />
+          )}
+        </button>
+      )}
     </div>
   );
 }
