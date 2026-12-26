@@ -1,4 +1,4 @@
-const VERSION = "zomies-v5";
+const VERSION = "zomies-v6";
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const GAME_PATH = "/projects/zomies";
