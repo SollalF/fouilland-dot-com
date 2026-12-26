@@ -11,7 +11,13 @@ type BuildInfo = {
   codeUrl: string;
   productName: string;
   productVersion: string;
+  buildId?: string;
 };
+
+function withBuild(url: string, buildId: string) {
+  if (!buildId) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(buildId)}`;
+}
 
 type UnityInstance = {
   Quit?: () => Promise<void>;
@@ -233,19 +239,20 @@ export function GameCanvas() {
       }
 
       const info = (await response.json()) as BuildInfo;
-      await loadScript(info.loaderUrl);
+      const buildId = info.buildId || info.productVersion;
+      await loadScript(withBuild(info.loaderUrl, buildId));
       const canvas = canvasRef.current;
       if (cancelled || !canvas || !window.createUnityInstance) return;
 
       setMessage("");
       instance = await window.createUnityInstance(canvas, {
-        dataUrl: info.dataUrl,
-        frameworkUrl: info.frameworkUrl,
-        codeUrl: info.codeUrl,
+        dataUrl: withBuild(info.dataUrl, buildId),
+        frameworkUrl: withBuild(info.frameworkUrl, buildId),
+        codeUrl: withBuild(info.codeUrl, buildId),
         streamingAssetsUrl: "/projects/zomies/StreamingAssets",
         companyName: "Zomies",
         productName: info.productName,
-        productVersion: info.productVersion,
+        productVersion: `${info.productVersion}+${buildId}`,
         autoSyncPersistentDataPath: true,
       });
     }

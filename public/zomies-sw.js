@@ -1,4 +1,4 @@
-const VERSION = "zomies-v4";
+const VERSION = "zomies-v5";
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const GAME_PATH = "/projects/zomies";
@@ -139,6 +139,21 @@ async function networkFirst(request) {
   }
 }
 
+async function networkFirstAsset(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(ASSET_CACHE);
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    throw new Error("offline");
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -159,6 +174,11 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname === "/projects/zomies/build.json") {
     event.respondWith(networkFirst(request));
+    return;
+  }
+
+  if (url.pathname.startsWith("/projects/zomies/Build/")) {
+    event.respondWith(networkFirstAsset(request));
     return;
   }
 
