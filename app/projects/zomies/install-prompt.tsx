@@ -15,7 +15,7 @@ export function isStandaloneDisplay() {
   );
 }
 
-export function InstallPrompt() {
+export function InstallPrompt({ hidden = false }: { hidden?: boolean }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
     null,
   );
@@ -51,7 +51,7 @@ export function InstallPrompt() {
     };
   }, []);
 
-  if (!ready || installed) return null;
+  if (!ready || installed || hidden) return null;
 
   return (
     <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-10 flex max-w-[min(18rem,calc(100%-5.5rem))] flex-col items-start gap-2">

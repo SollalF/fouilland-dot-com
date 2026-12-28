@@ -290,7 +290,7 @@ export function GameCanvas() {
           {message}
         </p>
       ) : null}
-      <InstallPrompt />
+      <InstallPrompt hidden={fullscreen} />
       {standalone ? null : (
         <button
           type="button"
