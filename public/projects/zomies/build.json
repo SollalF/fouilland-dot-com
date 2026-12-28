@@ -4,6 +4,6 @@
   "frameworkUrl": "/projects/zomies/Build/WebGL.framework.js.unityweb",
   "codeUrl": "/projects/zomies/Build/WebGL.wasm.unityweb",
   "productName": "Zomies",
-  "productVersion": "0.12.4",
-  "buildId": "10618c4a3422b3e4"
+  "productVersion": "0.14.0",
+  "buildId": "7ffc25e32b3bb73f"
 }
